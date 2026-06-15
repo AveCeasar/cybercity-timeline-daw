@@ -23,5 +23,6 @@ expect("gregorian zero year is editable", /id="gregorianZeroYear"/.test(html) &&
 expect("gregorian conversion uses editable zero", /function calendarZeroYear/.test(html) && /return calendarZeroYear\(\) \+ Number\(ppYear\)/.test(html));
 expect("arrow keys swap whole selected lane", /function swapSelectedLane/.test(html) && /swapLaneWithNeighbor/.test(html) && /ev\.key === "ArrowUp"/.test(html) && /ev\.key === "ArrowDown"/.test(html));
 expect("whole timeline PNG export exists", /id="exportPng"/.test(html) && /function exportTimelinePng/.test(html) && /canvas\.toBlob/.test(html));
+expect("saved JSON is embedded as default state", /id="seed-state"/.test(html) && /function loadSeedState/.test(html) && /timeline-daw-2026-06-15\.json/.test(html));
 
 if (process.exitCode) process.exit(1);
