@@ -24,5 +24,6 @@ expect("gregorian conversion uses editable zero", /function calendarZeroYear/.te
 expect("arrow keys swap whole selected lane", /function swapSelectedLane/.test(html) && /swapLaneWithNeighbor/.test(html) && /ev\.key === "ArrowUp"/.test(html) && /ev\.key === "ArrowDown"/.test(html));
 expect("whole timeline PNG export exists", /id="exportPng"/.test(html) && /function exportTimelinePng/.test(html) && /canvas\.toBlob/.test(html));
 expect("saved JSON is embedded as default state", /id="seed-state"/.test(html) && /function loadSeedState/.test(html) && /timeline-daw-2026-06-15\.json/.test(html));
+expect("new seed bypasses old local browser saves", /cybercity-three-lanes-timeline-daw-v4/.test(html) && /cybercity-three-lanes-timeline-daw-checkpoint-v4/.test(html));
 
 if (process.exitCode) process.exit(1);
