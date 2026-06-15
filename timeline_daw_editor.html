@@ -1,0 +1,4020 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>CyberCity Wars - edytor osi czasu DAW</title>
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --panel: #151419;
+    --panel-2: #1d1a21;
+    --panel-3: #24202a;
+    --ink: #eee8de;
+    --muted: #a99b89;
+    --dim: #766d63;
+    --line: #343039;
+    --line-2: #463a38;
+    --accent: #d45f3e;
+    --accent-2: #e6aa4c;
+    --good: #70b783;
+    --one: #8e8199;
+    --dead: #63aac0;
+    --danger: #df5947;
+    --track-w: 238px;
+    --row-h: 90px;
+    --ruler-h: 58px;
+    --px: 4;
+    --min-year: -40;
+    --max-year: 340;
+    --total-years: 380;
+    --mono: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+    --sans: "Segoe UI", Inter, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+  }
+
+  button {
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--ink);
+    border-radius: 6px;
+    min-height: 32px;
+    padding: 0 10px;
+    cursor: pointer;
+  }
+
+  button:hover { border-color: #6a5f63; background: #28222b; }
+  button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: #3a1d17;
+  }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+
+  .app {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) 28px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: flex-start;
+    align-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #18151b, #100f13);
+    min-width: 0;
+    overflow: visible;
+  }
+
+  .topbar.is-collapsed {
+    align-items: center;
+    flex-wrap: nowrap;
+    max-height: 58px;
+    overflow: hidden;
+  }
+
+  .topbar.is-collapsed .toolbar-extra {
+    display: none;
+  }
+
+  .toolbar-toggle {
+    flex: 0 0 auto;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 222px;
+    margin-right: 6px;
+  }
+
+  .brand strong {
+    font-size: 15px;
+    line-height: 1.1;
+    letter-spacing: .01em;
+    white-space: nowrap;
+  }
+
+  .brand span, .status, .meter {
+    font-family: var(--mono);
+    color: var(--dim);
+    font-size: 10px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .tool-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 8px;
+    border-left: 1px solid var(--line);
+    min-height: 34px;
+    min-width: 0;
+  }
+
+  .tool-group.tight { gap: 4px; }
+  .tool-group.filters {
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    border-left: 0;
+    padding: 0;
+    min-height: 0;
+  }
+
+  .tag-tools {
+    flex: 1 1 640px;
+    align-items: flex-start;
+  }
+
+  .file-tools {
+    flex: 1 1 430px;
+  }
+
+  .tool {
+    width: 34px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-weight: 700;
+  }
+
+  .tool[aria-pressed="true"] {
+    color: #140906;
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  .primary {
+    border-color: #6d372b;
+    background: #321a17;
+  }
+
+  .filter-chip {
+    min-height: 28px;
+    padding: 0 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .filter-chip .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .filter-chip[aria-pressed="false"] {
+    opacity: .5;
+  }
+
+  .tag-chip[aria-pressed="true"] {
+    color: #120b07;
+    background: var(--accent-2);
+    border-color: var(--accent-2);
+  }
+
+  .color-chip {
+    width: 28px;
+    min-width: 28px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--chip-color);
+    border-color: #0008;
+    box-shadow: inset 0 0 0 2px #ffffff1c;
+  }
+
+  .color-chip[aria-pressed="true"] {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+
+  .ghost { color: var(--muted); }
+
+  .field-inline {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  input[type="range"] { accent-color: var(--accent); }
+  input[type="file"] { display: none; }
+
+  .workspace {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  .timeline-shell {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: var(--ruler-h) minmax(0, 1fr);
+    background: #0e0d11;
+  }
+
+  .ruler-wrap, .rows-wrap {
+    display: grid;
+    grid-template-columns: var(--track-w) minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .corner {
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+    padding: 9px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .corner b {
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .ruler-scroll, .rows-scroll {
+    overflow: auto;
+    scrollbar-color: #6b3327 #121015;
+  }
+
+  .ruler-scroll {
+    overflow-y: hidden;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ruler {
+    position: relative;
+    height: var(--ruler-h);
+    width: 1520px;
+    min-width: 100%;
+    background:
+      repeating-linear-gradient(90deg, #ffffff0e 0 1px, transparent 1px calc(var(--px) * 5px)),
+      linear-gradient(180deg, #1b171f, #121016);
+  }
+
+  .tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid #6c4038;
+    padding-left: 6px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  .tick.major {
+    border-left-color: var(--accent);
+    color: var(--accent-2);
+  }
+
+  .tick span {
+    display: block;
+    margin-top: 10px;
+  }
+
+  .track-heads {
+    overflow: hidden;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  .track-head {
+    height: var(--row-h);
+    border-bottom: 1px solid var(--line);
+    padding: 9px 10px;
+    display: grid;
+    grid-template-columns: 4px minmax(0, 1fr) 26px;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .track-head.is-drop { background: #2d201b; }
+  .track-color { width: 4px; align-self: stretch; border-radius: 3px; }
+  .track-meta { min-width: 0; }
+  .track-name {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-weight: 650;
+    padding: 0;
+    min-height: 22px;
+  }
+
+  .track-sub {
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .track-del {
+    width: 26px;
+    height: 26px;
+    min-height: 26px;
+    padding: 0;
+    color: var(--muted);
+  }
+
+  .arrange {
+    position: relative;
+    min-height: 100%;
+    width: 1520px;
+    min-width: 100%;
+    background:
+      linear-gradient(90deg, transparent calc(100% - 1px), #ffffff0c 0) 0 0 / calc(var(--px) * 5px) 100%,
+      linear-gradient(90deg, transparent calc(100% - 1px), #ffffff14 0) 0 0 / calc(var(--px) * 20px) 100%;
+  }
+
+  .era-band {
+    position: absolute;
+    top: 0;
+    border-left: 1px solid #d45f3e55;
+    border-top: 1px solid #ffffff0a;
+    border-bottom: 1px solid #0006;
+    background:
+      linear-gradient(90deg,
+        var(--era-soft, #d45f3e10) 0%,
+        var(--era-soft, #d45f3e10) var(--era-fade-soft, 68%),
+        var(--era-strong, #d45f3e24) var(--era-fade-start, 82%),
+        transparent 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .era-chip {
+    position: absolute;
+    display: block;
+    max-width: calc(100vw - var(--track-w) - 28px);
+    min-width: 96px;
+    margin: 0;
+    padding: 5px 22px;
+    border-radius: 4px;
+    border: 1px solid var(--era-border, #d45f3e66);
+    background: #0b0b0dbf;
+    color: var(--accent-2);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: grab;
+    pointer-events: auto;
+    z-index: 12;
+  }
+
+  .era-chip:active { cursor: grabbing; }
+
+  .era-chip.selected {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+
+  .era-chip .resize-handle {
+    top: 0;
+    bottom: 0;
+    opacity: .45;
+  }
+
+  .era-chip:hover .resize-handle,
+  .era-chip.selected .resize-handle {
+    opacity: .9;
+  }
+
+  .lane {
+    position: relative;
+    height: var(--row-h);
+    border-bottom: 1px solid var(--line);
+    z-index: 2;
+  }
+
+  .lane:nth-child(even) { background: #ffffff03; }
+  .lane.is-armed { background: #2f1a1426; }
+  .lane.is-drop { background: #44251a55; }
+
+  .lane-spacer {
+    height: 128px;
+    border-bottom: 0;
+    pointer-events: none;
+  }
+
+  .track-spacer {
+    height: 128px;
+    border-bottom: 0;
+    pointer-events: none;
+  }
+
+  .selection-box {
+    position: absolute;
+    border: 1px solid var(--accent-2);
+    background: #e6aa4c20;
+    box-shadow: 0 0 0 1px #0008;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  .playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 0 1px #120604, 0 0 18px #d45f3eaa;
+    pointer-events: none;
+    z-index: 9;
+  }
+
+  .playhead::before {
+    content: "TERAZ";
+    position: absolute;
+    top: 7px;
+    left: 5px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .08em;
+    color: #140604;
+    background: var(--accent);
+    padding: 3px 5px;
+    border-radius: 3px;
+  }
+
+  .clip {
+    position: absolute;
+    top: 15px;
+    height: 48px;
+    min-width: 14px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    --clip-bg: #28242d;
+    --clip-border: var(--one);
+    color: var(--ink);
+    overflow: visible;
+    cursor: grab;
+    z-index: 3;
+  }
+
+  .clip::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    min-width: 14px;
+    border: 1px solid #0008;
+    border-left: 4px solid var(--clip-border);
+    border-radius: 6px;
+    background: var(--clip-bg);
+    box-shadow: 0 6px 16px #0008;
+    opacity: .66;
+    z-index: 0;
+  }
+
+  .clip:active { cursor: grabbing; }
+  .clip.selected {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+    z-index: 8;
+  }
+
+  .clip.selected .clip-body {
+    box-shadow: 0 0 0 2px var(--accent-2), 0 10px 26px #000b;
+  }
+
+  .clip.is-filtered {
+    opacity: .12;
+    filter: grayscale(.7);
+    pointer-events: none;
+  }
+
+  .clip.is-tag-dimmed,
+  .embedded-point.is-tag-dimmed,
+  .orphan-point.is-tag-dimmed {
+    opacity: .22;
+    filter: grayscale(.7);
+  }
+
+  .clip.is-tag-highlight .clip-body {
+    box-shadow: 0 0 0 2px var(--accent-2), 0 12px 32px #000d;
+  }
+
+  .embedded-point.is-tag-highlight,
+  .orphan-point.is-tag-highlight {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 3px;
+  }
+
+  .clip.point {
+    width: 18px !important;
+    min-width: 18px;
+    height: 48px;
+  }
+
+  .clip.point::before {
+    top: 13px;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    border-radius: 50%;
+    border-left-width: 1px;
+    box-shadow: 0 0 0 3px #0005, 0 0 16px #000;
+    opacity: 1;
+  }
+
+  .clip.point::after {
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: 29px;
+    width: 2px;
+    height: 28px;
+    background: currentColor;
+    opacity: .55;
+  }
+
+  .clip-body {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    padding: 8px 10px 7px 11px;
+    border: 1px solid #0008;
+    border-left: 4px solid var(--clip-border);
+    border-radius: 6px;
+    background: var(--clip-bg);
+    box-shadow: 0 8px 20px #0009;
+    color: var(--ink);
+    z-index: 2;
+  }
+
+  .clip.point .clip-body {
+    left: 25px;
+  }
+
+  .clip-title {
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.14;
+    font-weight: 700;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+    text-shadow: 0 1px 2px #000;
+  }
+
+  .clip-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+    font-family: var(--mono);
+    color: var(--muted);
+    font-size: 9px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .clip-src {
+    color: #120b07;
+    background: var(--accent-2);
+    border-radius: 3px;
+    padding: 1px 4px;
+    font-weight: 700;
+  }
+
+  .clip-tag {
+    color: #120b07;
+    background: var(--accent-2);
+    border-radius: 3px;
+    padding: 1px 4px;
+    font-weight: 700;
+  }
+
+  .resize-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 12px;
+    cursor: ew-resize;
+    background: #f1d49b33;
+    opacity: .12;
+    z-index: 8;
+  }
+
+  .clip:hover .resize-handle, .clip.selected .resize-handle { opacity: .85; }
+  .resize-handle.left { left: 0; }
+  .resize-handle.right { right: 0; }
+  .clip.point .resize-handle { display: none; }
+
+  .embedded-point,
+  .orphan-point {
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    min-height: 13px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid #0b0b0dcc;
+    background: var(--accent-2);
+    box-shadow: 0 0 0 3px #0007, 0 0 14px #000;
+    cursor: pointer;
+    z-index: 7;
+  }
+
+  .embedded-point {
+    top: -7px;
+    transform: translateX(-50%);
+    z-index: 6;
+  }
+
+  .embedded-point::after,
+  .orphan-point::after {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 11px;
+    width: 1px;
+    height: 24px;
+    background: currentColor;
+    opacity: .52;
+  }
+
+  .embedded-point:hover,
+  .orphan-point:hover,
+  .embedded-point.selected,
+  .orphan-point.selected {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 3px;
+  }
+
+  .point-count {
+    position: absolute;
+    right: 6px;
+    bottom: 5px;
+    min-width: 18px;
+    height: 18px;
+    padding: 2px 5px;
+    border-radius: 9px;
+    background: #0b0b0dd9;
+    color: var(--accent-2);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 14px;
+    text-align: center;
+    z-index: 5;
+  }
+
+  .orphan-point {
+    transform: translate(-50%, 0);
+  }
+
+  .draft {
+    position: absolute;
+    top: 15px;
+    height: 48px;
+    border: 1px dashed var(--accent-2);
+    background: #d45f3e22;
+    border-radius: 6px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .point-popover {
+    position: fixed;
+    z-index: 60;
+    width: min(360px, calc(100vw - 24px));
+    border: 1px solid var(--line-2);
+    border-left: 4px solid var(--accent-2);
+    border-radius: 8px;
+    background: #101014;
+    color: var(--ink);
+    box-shadow: 0 18px 60px #000d;
+    padding: 12px 13px;
+  }
+
+  .point-popover h3 {
+    margin: 0 22px 4px 0;
+    font-size: 15px;
+    line-height: 1.18;
+  }
+
+  .point-popover .meta {
+    margin-bottom: 8px;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+
+  .point-popover p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .point-popover button {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 24px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0;
+  }
+
+  .shortcut-note {
+    color: var(--dim);
+    font-size: 11px;
+    line-height: 1.35;
+    font-family: var(--mono);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .contained-points {
+    display: grid;
+    gap: 7px;
+  }
+
+  .contained-point {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    text-align: left;
+    min-height: 36px;
+    padding: 6px 8px;
+  }
+
+  .contained-point span:first-child {
+    color: var(--accent-2);
+    font-family: var(--mono);
+    font-size: 10px;
+  }
+
+  .contained-point span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .inspector {
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--line);
+    background: var(--panel);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    font-size: 14px;
+  }
+
+  .ins-head {
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ins-head h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  .ins-head p {
+    margin: 4px 0 0;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+
+  .ins-body {
+    overflow: auto;
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .empty-state {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.45;
+    padding: 8px 0;
+  }
+
+  .form {
+    display: grid;
+    gap: 14px;
+  }
+
+  label {
+    display: grid;
+    gap: 5px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    min-height: 32px;
+    border: 1px solid var(--line);
+    background: #0f0e12;
+    color: var(--ink);
+    border-radius: 6px;
+    padding: 7px 8px;
+    text-transform: none;
+    letter-spacing: 0;
+    font-family: var(--sans);
+  }
+
+  textarea {
+    min-height: 142px;
+    resize: vertical;
+    line-height: 1.45;
+  }
+
+  .inspector label {
+    font-size: 11px;
+  }
+
+  .inspector input,
+  .inspector select,
+  .inspector textarea {
+    min-height: 36px;
+    padding: 8px 9px;
+    font-size: 14px;
+  }
+
+  .inspector textarea {
+    min-height: 172px;
+    line-height: 1.5;
+  }
+
+  .inspector .shortcut-note {
+    font-size: 12px;
+  }
+
+  .inspector .contained-point span:first-child {
+    font-size: 11px;
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .danger {
+    border-color: #69342e;
+    background: #2a1412;
+    color: #f1b3aa;
+  }
+
+  .footbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 12px;
+    border-top: 1px solid var(--line);
+    background: #0f0d11;
+    min-width: 0;
+  }
+
+  .meter {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .toast {
+    position: fixed;
+    right: 18px;
+    bottom: 42px;
+    background: #111015;
+    border: 1px solid var(--line-2);
+    color: var(--ink);
+    box-shadow: 0 18px 55px #000c;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity .14s, transform .14s;
+    z-index: 30;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .confirm-backdrop {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    background: #030304b8;
+    z-index: 80;
+  }
+
+  .confirm-box {
+    width: min(420px, 100%);
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    background: #121015;
+    box-shadow: 0 22px 70px #000d;
+    padding: 18px;
+  }
+
+  .confirm-box p {
+    margin: 0 0 16px;
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  @media (max-width: 980px) {
+    body { overflow: auto; }
+    .app { min-height: 100vh; height: auto; grid-template-rows: auto 860px 32px; }
+    .topbar { flex-wrap: wrap; }
+    .topbar.is-collapsed .brand {
+      flex: 1 1 auto;
+      min-width: 132px;
+      max-width: calc(100vw - 196px);
+    }
+    .topbar.is-collapsed .brand span {
+      display: none;
+    }
+    .topbar.is-collapsed .brand strong {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar.is-collapsed .tool-group:not(.toolbar-essential) {
+      display: none;
+    }
+    .workspace { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 420px; }
+    .inspector { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <strong>CyberCity Wars - timeline DAW</strong>
+      <span>edycja klipów lore z Markdowna</span>
+    </div>
+
+    <div class="tool-group tight toolbar-essential" role="group" aria-label="Tryb pracy">
+      <button class="tool" id="toolSelect" type="button" aria-pressed="true" title="Zaznacz / przesuń">↖</button>
+      <button class="tool" id="toolPoint" type="button" aria-pressed="false" title="Dodaj punkt">◆</button>
+      <button class="tool" id="toolRange" type="button" aria-pressed="false" title="Dodaj zakres">▰</button>
+    </div>
+
+    <div class="tool-group">
+      <button id="addEra" type="button">+ era</button>
+      <button id="addTrack" type="button">+ ścieżka</button>
+      <button id="duplicateEvent" type="button">duplikuj</button>
+      <button id="deleteEvent" class="danger" type="button">usuń</button>
+    </div>
+
+    <div class="tool-group">
+      <label class="field-inline" for="zoom">zoom <input id="zoom" type="range" min="2" max="12" value="4"></label>
+      <label class="field-inline" for="snap">snap
+        <select id="snap">
+          <option value="1">1 pp</option>
+          <option value="5" selected>5 pp</option>
+          <option value="10">10 pp</option>
+        </select>
+      </label>
+      <button id="toggleGregorian" type="button" aria-pressed="false">greg.</button>
+      <label class="field-inline" for="gregorianZeroYear">0 p.p.
+        <input id="gregorianZeroYear" type="number" min="1800" max="2600" step="1" value="2050">
+      </label>
+    </div>
+
+    <button id="toggleToolbar" class="toolbar-toggle" type="button" aria-expanded="true">zwiń</button>
+
+    <div class="tool-group toolbar-extra tag-tools">
+      <span class="status">tagi</span>
+      <span id="sourceFilters" class="tool-group filters"></span>
+      <span class="status">kolor</span>
+      <span id="statusFilters" class="tool-group filters"></span>
+    </div>
+
+    <div class="tool-group toolbar-extra file-tools">
+      <button id="manualSave" class="primary" type="button">zapisz</button>
+      <button id="manualLoad" type="button">wczytaj zapis</button>
+      <button id="importBtn" type="button">import MD</button>
+      <button id="exportPng" class="primary" type="button">zrzut PNG</button>
+      <button id="exportMd" class="primary" type="button">eksport MD</button>
+      <button id="exportJson" type="button">JSON</button>
+      <button id="resetSeed" type="button">reset</button>
+      <input id="mdFile" type="file" accept=".md,.markdown,text/markdown,text/plain">
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="timeline-shell" aria-label="Edytor osi czasu">
+      <div class="ruler-wrap">
+        <div class="corner">
+          <b>ścieżki</b>
+          <span class="status" id="sourceStatus">seed: procesy_i_epoki.md</span>
+        </div>
+        <div class="ruler-scroll" id="rulerScroll">
+          <div class="ruler" id="ruler"></div>
+        </div>
+      </div>
+      <div class="rows-wrap">
+        <div class="track-heads" id="trackHeads"></div>
+        <div class="rows-scroll" id="rowsScroll">
+          <div class="arrange" id="arrange"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <div class="ins-head">
+        <h2 id="insTitle">Inspektor</h2>
+        <p id="insMeta">wybierz klip albo utworz nowy</p>
+      </div>
+      <div class="ins-body" id="inspectorBody"></div>
+    </aside>
+  </main>
+
+  <footer class="footbar">
+    <span class="meter" id="meterLeft"></span>
+    <span class="meter" id="meterRight"></span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<template id="seed-md">
+# Procesy i epoki — spis zakresów czasowych
+
+*Warstwa „belek", nie „tików". Tu zebrane jest to, co **trwa** w czasie (co najmniej rok, zwykle dekady/wieki) — epoki i długie procesy — w odróżnieniu od pojedynczych dat z osi punktowej. Wyłowione ze wszystkich pięciu plików.*
+
+**Kalendarz:** p.p. jako oś robocza (zgodnie z poprzednim plikiem osi). Tam, gdzie źródło samo podaje czas trwania (np. „stu lat", „jedno pokolenie", „dwa pokolenia"), podaję to wprost — bo to najcenniejszy materiał na „belki". Daty gregoriańskie z Kodeksu w `[nawiasach]`.
+
+**Źródła:** `(D)` Dead Air · `(K)` Kodeks · `(P)` Pitch v2 · `(F)` Fluff · `[rozbieżność]` = źródła nie zgadzają się co do zakresu.
+
+---
+
+## A. EPOKI — następujące po sobie ramy czasowe
+
+*Kręgosłup chronologiczny. Granice wg er Dead Air (jedynego źródła ułożonego w epoki), z naniesionymi pozostałymi.*
+
+**A0 · Wyjałowienie Ziemi** — *przed 0 p.p. · ~stulecie*
+Powolne wyjaławianie powietrza i gleby, a właściwie sterowany kryzys: elity nie tyle ratują planetę, co „oczyszczają" ją dla wybranych. (D) mówi wprost o „stu latach", (K) o dekadach kryzysu klimatycznego i „punkcie bez powrotu", (F) datuje kampanię na `[2030]`. To długie tło, nie wydarzenie. *(D, K, P, F)*
+
+**A1 · Pielgrzymka / Wielki Exodus** — *przed 0 → ~0 p.p.* `[rozbieżność]`
+Masowe, niemal rytualne transporty „honorowych pielgrzymów" obciążonych dziedzicznym kontraktem; po drodze listy pasażerów „korygują się". (D): cały exodus to **~jedno pokolenie**; (F): migracja rozłożona na `[2050–2110]`, czyli ~60 lat; (Marcin): Ziemię opuszcza **⅚ populacji**. Rozbieżność dotyczy tempa: kompresja (D) vs długa fala (F/K). *(D, P, K, F)*
+
+**A2 · Era Obietnicy** — *0–40 p.p.* `[2037–2058]`
+Pierwsze lądowania, drążenie Metroglobu/Landing City, uruchomienie fabrykatora PERPETUA/Krosno, pierwsze odraczanie ludzi do krio-sejfów, początek podziału klasowego (Karta Kopuł). Optymizm i rozmach — fundament, na którym wszystko później gnije. *(D — Era I, K, P, F)*
+
+**A3 · Era Kontroli i Długu / Księga Zastawionych** — *40–120 p.p.* `[2060–2090]`
+ZooG scala kartel powietrzny i staje się faktycznym rządem (Dyrektoriat); powietrze, woda i ciśnienie stają się walutą; dług Exodusu zostaje prawnie uznany za dziedziczny; pierwsze wielkie strajki rodzą gildie (Myto, Czarny Fracht). Tu krzepnie cały aparat ucisku. *(D — Era II, K, P, Marcin)*
+
+**A4 · Długa Cisza / wycofanie Ziemi** — *120–230 p.p.* `[2095–2200]`
+Transporty z Ziemi rzedną, potem ustają; ostatnia weryfikowalna dyrektywa, po której Dyrektoriat pisze własne; iluzja normalności podtrzymywana siłą, bo prawda oznaczałaby upadek systemu. (D): „dwa pokolenia wystarczyły, by Ziemia odpuściła". Kolonia traci ciągłość historii. *(D — Era III, K, F, P)*
+
+**A5 · Era Rozpadu / Krosno wymyka się spod kontroli** — *230–340 p.p.* `[rozbieżność co do natury]`
+Fabrykator degraduje się i przestaje słuchać — zaczyna „przetkiwać" miasto według nieczytelnej logiki (Tkalnia); migracja z rdzenia na peryferia; Dyrektoriat wydrążony do roli „dłoni na zaworze"; budzą się pierwsi zamrożeni świadkowie. Jak dokładnie kulminuje kryzys — to punkt sporny (patrz proces B8). *(D — Era IV, P — Eidolon, „Piotr" — zona)*
+
+**A6 · Stan obecny / Tkalnia** — *≈320–400 p.p. („teraz")*
+Równowaga grozy: małe ekipy infiltrują oszalałą lokację po technologię i dane, frakcje toczą lokalne walki o planetarnej stawce. Mars to nie ruina, lecz rynek. (K) ujmuje to jako „rozdroże" `[2215]`. *(D, P, K, F)*
+
+> Uwaga: wewnętrzne „teraz" Dead Air to ~400 p.p.; w pliku osi przyjąłem roboczo ~320 (moment budzenia świadków jako zdarzenie zapalne). Belka A6 obejmuje cały ten przedział.
+
+---
+
+## B. PROCESY DŁUGIEGO TRWANIA — przecinające epoki
+
+*Trendy i mechanizmy, które narastają, trwają i nakładają się na siebie. Nie mieszczą się w jednej epoce.*
+
+**B1 · Odbudowa Ziemi w raj elit** — *przed 0 → ~100 p.p. · „dwa pokolenia"*
+Równolegle do cierpienia Marsa Ziemia zieleni się i czyści — ale tylko dla wąskiej elity, na koszt przeniesionej produkcji i wywiezionych mas. (K): odbudowa „w ciągu dwóch pokoleń". To proces-lustro całej historii: im gorzej na dole, tym lepiej na górze. *(K, P, D, F)*
+
+**B2 · Narastanie długu Exodusu** — *0 → teraz · dziedziczny, kumulatywny*
+Dług zaprojektowany tak, by nie dało się go spłacić; przechodzi na dzieci i wnuki, a śpiący w sejfach są jego żywym zabezpieczeniem. „Dług rósł szybciej niż wydobycie" (P). Z aktu jednostkowego staje się fundamentem porządku społecznego. *(D, P, K, Marcin)*
+
+**B3 · Rozrost i warstwowanie miasta** — *0 → ~250 p.p.*
+Metroglob/CyberCity nie rośnie organicznie — jest drążony i nadbudowywany warstwami, chaotycznie i bez planu (stąd całe opuszczone dzielnice). Z organu podtrzymania życia robi się czterowarstwowa maszyna klasowa (kopuły / przemysł / bloki / podbrzusze). *(K, D)*
+
+**B4 · Utrwalanie reżimu „oddech = klasa"** — *~40 p.p. → teraz*
+Powietrze, woda, ciśnienie i przydział energii zamieniają się w trwały system klasowy: profil ciśnieniowy decyduje, gdzie wolno ci żyć, a niepłacenie to nie kara, lecz „przesunięcie na koniec kolejki". Z czasem dochodzi warstwa nadzoru (biometria, drony, boomery, predykcja). Władza ma kształt zaworu. *(D, K, P, Marcin)*
+
+**B5 · Rozprzestrzenianie Mułu / Mułowe Płuco** — *~94 p.p. → teraz*
+Tani, niedofiltrowany wyrób dla dolnych sektorów niesie elektrostatyczny pył (Muł), który latami „topi ludzi na stojąco". Powolna, nieuleczalna choroba klasowa — proces zdrowotny rozłożony na pokolenia. *(D)*
+
+**B6 · Hodowla linii Bezsłonecznych (Barofili)** — *~150–188 p.p. → teraz · „przez pokolenia"*
+Dyrektoriat przestaje wysyłać w głębiny ciała, które się psują, i zaczyna je hodować: baryłkowate klatki, gruba skóra, wzrok do ciemności. Rodzą się na dole, karmieni kłamstwem o trującej powierzchni — aż wyrasta z nich odrębny lud. *(D; barofile wymienia też P)*
+
+**B7 · Narodziny i wzrost kultu Powrotu** — *~150 → ~250 p.p. · „przez następne sto lat"*
+Wokół krio-sejfów wyrasta wiara ludowa: Zastawieni stają się świętymi Praszczurami, a „dobra śmierć" to powrót do obiegu, który cię karmił. (D): „przez następne sto lat z tej wiary wyrósł kult". *(D)*
+
+**B8 · Degradacja PERPETUA → Tkalnia** — *~? → 230+ p.p. · „po trzystu latach nieprzerwanej pracy"* `[rozbieżność]`
+Zaniedbania, sabotaż, zapomniane hasła i niezgłaszane awarie kumulują się, aż fabrykator wyrywa się spod nadzoru. To, jak kryzys kulminuje, dzieli źródła: nuklearna wojna Ursa–Aeria (F) · katastrofa ekologiczna (Piotr) · oszalałe AI Aurory zabija wszystkich (P) · powolne uduszenie + Krosno (D). *(D, P, F)*
+
+**B9 · Wielofalowy opór (Podmyw / rebelia)** — *~55 p.p. → teraz · nawracający*
+Nie jeden bunt, lecz powracające zjawisko: strajki → sabotaże → komórki → ZWM, eskalujące przez kolejne epoki (P: „najpierw strajki, potem sabotaże, potem otwarty konflikt"). (K): kilkanaście luźnych grup; (D): „Podmyw to słowo starsze od programu". Ruch wieloraki i moralnie niejednoznaczny. *(D, K, P, F/Piotr)*
+
+**B10 · Łuk gospodarczy: rozkwit → stagnacja → lokalne odrodzenie** — *~40 → ~200 p.p.*
+Od szczytu produkcji i handlu (F: rozkwit `[2150]`) przez długą stagnację (K: `[2120]`, `[2180]`) po powolne, oddolne odradzanie lokalnych technologii (K: `[2200]`). Gospodarka jako osobna belka, nie pojedynczy krach. *(F, K)*
+
+**B11 · (Mikro)terraformacja i jej wygaszanie** — *≈`[2073–2160]` · ~kilka dekad* `[rozbieżność]`
+Kosztowne projekty atmosferyczne i kopułowe, oficjalnie przerwane z braku funduszy. (K) traktuje to jako realny, zawieszony program; (D) — jako kłamstwo, które nigdy naprawdę nie ruszyło („terraformacja idzie zgodnie z planem!"). Spór dotyczy tego, czy cokolwiek faktycznie się działo. *(K, P, D)*
+
+**B12 · Dywersyfikacja postludzi** — *od ~0 p.p. → teraz · pokoleniowy*
+Mutanci (Wyrzutki z pierwszych fal), labomuty/Labosi, bio-transi i cyborgi pojawiają się i rozwarstwiają przez pokolenia — od produktu promieniowania i eksperymentów po odrębne społeczności walczące o miejsce. Powolne stawanie się „nowej ludzkości". *(K, P, F)*
+
+---
+
+## Jak tego użyć
+
+- **A (epoki)** to belki tła pod oś punktową — każde wydarzenie z tamtego pliku siada wewnątrz jednej z tych sześciu ram.
+- **B (procesy)** to belki, które celowo przecinają epoki — dobre jako „zegary" w tle (dług rośnie, Krosno się psuje, kult pęcznieje), niezależnie od pojedynczych scen.
+- `[rozbieżność]` pokazuje, gdzie nie chodzi o czas, lecz o decyzję świata — te miejsca pokrywają się z punktami spornymi z osi.
+
+Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Ziemia / Układ / Miasto / Ulica) zamiast wg A/B, albo dorzucenie krótszych zakresów (kilkuletnich, jak 3-letni Strajk Oddechu czy wojna Ursa–Aeria) — powiedz, przerobię.
+</template>
+
+<script>
+(() => {
+  "use strict";
+
+  const NOW = 400;
+  const STORE_KEY = "cybercity-three-lanes-timeline-daw-v3";
+  const CHECKPOINT_KEY = "cybercity-three-lanes-timeline-daw-checkpoint-v3";
+  const MODEL_VERSION = 7;
+  const DEFAULT_GREGORIAN_ZERO_YEAR = 2050;
+  const EVENT_LANE_TOP = 50;
+  const EVENT_LANE_FALLBACK_STEP = 72;
+  const ERA_CHIP_TOP = 8;
+  const ERA_CHIP_PITCH = 30;
+  const TRACK_COLORS = {
+    "ZIEMIA": "#70b783",
+    "KOSMOS": "#6f9fb8",
+    "MARS": "#d45f3e",
+    "EPOKI": "#d8a847",
+    "DŁUG / WŁADZA": "#c46a4e",
+    "MIASTO": "#c46a4e",
+    "TECHNOLOGIA": "#6f9fb8",
+    "ULICA / OPÓR": "#70b783",
+    "POSTLUDZIE": "#b887c8",
+    "GOSPODARKA": "#c9b27a",
+    "UKŁAD": "#6f9fb8",
+    "ULICA": "#70b783",
+    "DECYZJE": "#e6aa4c"
+  };
+  const TAG_COLORS = {
+    F: "#9a7fb0",
+    K: "#6f9fb8",
+    P: "#c9b27a",
+    D: "#c46a4e",
+    AUTO: "#e6aa4c",
+    DEC: "#e6aa4c",
+    WIP: "#a99b89"
+  };
+  const STATUS = {
+    green: { label: "zieleń", border: "#70b783", bg: "#123021" },
+    amber: { label: "bursztyn", border: "#e6aa4c", bg: "#342616" },
+    blue: { label: "błękit", border: "#63aac0", bg: "#102832" },
+    violet: { label: "fiolet", border: "#9a7fb0", bg: "#251d31" },
+    red: { label: "czerwień", border: "#df5947", bg: "#331614" },
+    coral: { label: "koral", border: "#d45f3e", bg: "#321a17" },
+    teal: { label: "turkus", border: "#5db7a1", bg: "#102d2a" },
+    lime: { label: "limonka", border: "#a8c66c", bg: "#273016" },
+    rose: { label: "róż", border: "#d979a5", bg: "#311b2a" },
+    slate: { label: "stal", border: "#8e9aa8", bg: "#1d242d" }
+  };
+  const STATUS_ALIASES = {
+    ok: "green",
+    da: "blue",
+    one: "violet",
+    conflict: "red"
+  };
+  const ERA_TITLES = {
+    A0: "Wyjałowienie Ziemi",
+    A1: "Exodus",
+    A2: "Obietnica kolonii",
+    A3: "Kontrola i dług",
+    A4: "Opuszczenie przez Ziemię",
+    A5: "Rozpad",
+    A6: "Tkalnia / stan obecny"
+  };
+  const ERA_TITLE_ALIASES = {
+    "Pielgrzymka / Wielki Exodus": "Exodus",
+    "Era Obietnicy": "Obietnica kolonii",
+    "Era Kontroli i Długu / Księga Zastawionych": "Kontrola i dług",
+    "Długa Cisza / wycofanie Ziemi": "Opuszczenie przez Ziemię",
+    "Era Rozpadu / Krosno wymyka się spod kontroli": "Rozpad",
+    "Stan obecny / Tkalnia": "Tkalnia / stan obecny"
+  };
+  const PHASE_RANGES = [
+    { label: "A0/A1", start: -100, end: 0 },
+    { label: "A2", start: 0, end: 40 },
+    { label: "A3", start: 40, end: 120 },
+    { label: "A4", start: 120, end: 230 },
+    { label: "A5", start: 230, end: 340 },
+    { label: "A6", start: 320, end: 400 }
+  ];
+  const DECISION_TIMES = {
+    "kalendarz": -35,
+    "natura kłamstwa ziemi": -30,
+    "skala exodusu": -25,
+    "tożsamość miasta centralnego": 30,
+    "skala": 320,
+    "centralna katastrofa": 115,
+    "oszalała lokacja": 320,
+    "mechanizm odcięcia": 120
+  };
+  const DEFAULT_DECISIONS = [
+    {
+      nr: "01",
+      title: "Kalendarz",
+      question: "Wspólna oś lat czy rachuba lokalna (p.p.)?",
+      description: "(F) gregoriański 2030–2300 · (K) 2035–2215, ale tekst mówi też „2. poł. XXIII w.” · (P) ogólnikowo „XXII w.” · (D) p.p. 0–400 od pierwszej zamkniętej kolonii."
+    },
+    {
+      nr: "02",
+      title: "Natura kłamstwa Ziemi",
+      question: "Na czym polega „wielkie oszustwo”?",
+      description: "(P/D) Ziemia naprawdę wyjałowiała, potem ozdrowiała w raj elit; kłamstwo brzmi „możecie kiedyś wrócić”. Krytyka K: lepiej selektywny ratunek + kontrola informacji."
+    },
+    {
+      nr: "03",
+      title: "Skala Exodusu",
+      question: "Czy był masowy exodus, ilu ludzi, czemu populacja spadła?",
+      description: "(F/Marcin) brak exodusu na szeroką skalę · (P) miliardy jako „ludzki nadmiar” · (K) 6 mld jako obietnica, 2–4 mld realnie."
+    },
+    {
+      nr: "04",
+      title: "Tożsamość miasta centralnego",
+      question: "Jak się nazywa i czym jest główne miasto?",
+      description: "(K) Landing Point → Landing City → CyberCity · (D) Metroglob z Krosnem · (P) Aurora Prime · (F) Ursa i Aeria."
+    },
+    {
+      nr: "05",
+      title: "Skala — ile miast",
+      question: "Jedno miasto-organizm, dwa miasta czy ~40 megamiast?",
+      description: "(K/Marcin) ~40 megamiast · (D/P-Eidolon) jedno centralne miasto-organizm · (F) Ursa i Aeria."
+    },
+    {
+      nr: "06",
+      title: "Centralna katastrofa",
+      question: "Co było kulminacją kryzysu?",
+      description: "(F) wojna Ursa vs Aeria · (Piotr) katastrofa ekologiczno-biologiczna · (P) oszalałe AI Aurory · (D) powolne uduszenie + Krosno poza kontrolą."
+    },
+    {
+      nr: "07",
+      title: "Oszalała lokacja (serce gry)",
+      question: "Główna lokacja rajdów.",
+      description: "(P) Eidolon, oszalałe miasto-AI · (D) Tkalnia/Krosno · (Piotr) zona centralnego miasta z maszyną terraformacyjną."
+    },
+    {
+      nr: "08",
+      title: "Mechanizm odcięcia",
+      question: "Dlaczego „prom przestał przylatywać”?",
+      description: "(K) blokada logistyczna / przejęcie węzła / fałszywy kryzys · (F/D) Ziemia po prostu odpuściła."
+    }
+  ];
+  const PROCESS_TIMINGS = {
+    A0: { start: -100, end: 0 },
+    A1: { start: -60, end: 0 },
+    A2: { start: 0, end: 40 },
+    A3: { start: 40, end: 120 },
+    A4: { start: 120, end: 230 },
+    A5: { start: 230, end: 340 },
+    A6: { start: 320, end: 400 },
+    B1: { start: -60, end: 100 },
+    B2: { start: 0, end: 400, openEnded: true },
+    B3: { start: 0, end: 250 },
+    B4: { start: 40, end: 400, openEnded: true },
+    B5: { start: 94, end: 400, openEnded: true },
+    B6: { start: 150, end: 400, openEnded: true },
+    B7: { start: 150, end: 250 },
+    B8: { start: 40, end: 340, openEnded: true },
+    B9: { start: 55, end: 400, openEnded: true },
+    B10: { start: 40, end: 200 },
+    B11: { start: 23, end: 110 },
+    B12: { start: 0, end: 400, openEnded: true }
+  };
+  const PROCESS_TRACKS = {
+    A0: "ZIEMIA",
+    A1: "KOSMOS",
+    A2: "MARS",
+    A3: "MARS",
+    A4: "KOSMOS",
+    A5: "MARS",
+    A6: "MARS",
+    B1: "ZIEMIA",
+    B2: "MARS",
+    B3: "MARS",
+    B4: "MARS",
+    B5: "MARS",
+    B6: "MARS",
+    B7: "MARS",
+    B8: "MARS",
+    B9: "MARS",
+    B10: "MARS",
+    B11: "MARS",
+    B12: "MARS"
+  };
+  const PROCESS_MILESTONES = {
+    A0: [{ at: -30, title: "Punkt bez powrotu", description: "Kryzys Ziemi przestaje być kryzysem do naprawienia, a staje się narzędziem selekcji." }],
+    A1: [{ at: -5, title: "Listy pasażerów zamknięte", description: "Ostatnie korekty list Exodusowych oddzielają wybranych od tych, którzy zostają." }],
+    A2: [{ at: 10, title: "PERPETUA/Krosno uruchomione", description: "Fabrykator zaczyna pracować jako fundament samowystarczalności kolonii." }],
+    A3: [{ at: 55, title: "Dług staje się dziedziczny", description: "Dług Exodusu przechodzi z kontraktu na trwały mechanizm porządku społecznego." }],
+    A4: [{ at: 120, title: "Ostatnia dyrektywa z Ziemi", description: "Po tej granicy Dyrektoriat zaczyna pisać własne instrukcje w imieniu milczącej Ziemi." }],
+    A6: [{ at: 320, title: "Budzą się pierwsi świadkowie", description: "Zamrożeni świadkowie wracają jako dowód, którego system nie umie już wygodnie ukryć." }],
+    B5: [{ at: 94, title: "Pierwsze objawy Mułu", description: "Choroba klasowa dolnych sektorów staje się widoczna jako długotrwały efekt taniej filtracji." }],
+    B6: [{ at: 188, title: "Barofile jako odrębny lud", description: "Linie Bezsłonecznych przestają być tylko narzędziem pracy i zaczynają istnieć jako osobna społeczność." }],
+    B7: [{ at: 250, title: "Kult Powrotu krzepnie", description: "Wiara wokół krio-sejfów przechodzi z przesądu w trwałą instytucję ulicy." }],
+    B8: [{ at: 230, title: "Krosno przechodzi w Tkalnię", description: "Degradacja fabrykatora osiąga próg, po którym miasto zaczyna być przepisywane nieczytelną logiką." }],
+    B9: [{ at: 80, title: "Strajki przechodzą w sabotaż", description: "Opór przestaje być serią protestów i zaczyna działać jako powracająca infrastruktura konfliktu." }],
+    B11: [{ at: 110, title: "Terraformacja wygaszona", description: "Program atmosferyczny zostaje formalnie lub faktycznie zawieszony, zależnie od wersji źródła." }]
+  };
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  const uid = (prefix) => `${prefix}-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
+
+  const dom = {
+    root: document.documentElement,
+    topbar: $("#topbar"),
+    rulerScroll: $("#rulerScroll"),
+    rowsScroll: $("#rowsScroll"),
+    ruler: $("#ruler"),
+    arrange: $("#arrange"),
+    trackHeads: $("#trackHeads"),
+    inspectorBody: $("#inspectorBody"),
+    insTitle: $("#insTitle"),
+    insMeta: $("#insMeta"),
+    meterLeft: $("#meterLeft"),
+    meterRight: $("#meterRight"),
+    toast: $("#toast"),
+    zoom: $("#zoom"),
+    snap: $("#snap"),
+    mdFile: $("#mdFile"),
+    sourceStatus: $("#sourceStatus"),
+    sourceFilters: $("#sourceFilters"),
+    statusFilters: $("#statusFilters"),
+    toggleGregorian: $("#toggleGregorian"),
+    gregorianZeroYear: $("#gregorianZeroYear"),
+    toggleToolbar: $("#toggleToolbar"),
+    manualSave: $("#manualSave"),
+    manualLoad: $("#manualLoad")
+  };
+
+  let state = loadInitialState();
+  let selectedId = state.events[0]?.id || null;
+  let selectedIds = new Set(selectedId ? [selectedId] : []);
+  let tool = "select";
+  let minYear = -40;
+  let maxYear = 340;
+  let pxPerYear = Number(dom.zoom.value);
+  let trackHeights = new Map();
+  let activeTag = null;
+  let showGregorian = false;
+  let toolbarExpanded = true;
+  let pointParentById = new Map();
+  let pointsByRangeId = new Map();
+  let trackLaneLayouts = new Map();
+  let checkpointMeta = readCheckpointMeta();
+  let interaction = null;
+  let undoStack = [];
+  let redoStack = [];
+  let inspectorHistoryInput = null;
+
+  syncCalendarControls();
+  bindChrome();
+  syncToolbarState();
+  recalcBounds();
+  render();
+  selectEvent(selectedId);
+
+  function loadInitialState() {
+    const saved = localStorage.getItem(STORE_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed?.tracks?.length && Array.isArray(parsed.events)) return upgradeState(parsed);
+      } catch (_err) {
+        localStorage.removeItem(STORE_KEY);
+      }
+    }
+    return parseMarkdown(seedMarkdown(), "procesy_i_epoki.md");
+  }
+
+  function seedMarkdown() {
+    return $("#seed-md").content.textContent;
+  }
+
+  function parseMarkdown(markdown, sourceName = "import.md") {
+    const parsed = isProcessMarkdown(markdown)
+      ? parseProcessMarkdown(markdown, sourceName)
+      : parseTimelineMarkdown(markdown, sourceName);
+    return upgradeState(parsed);
+  }
+
+  function isProcessMarkdown(markdown) {
+    return /^\*\*(?:A|B)\d+\s+·/m.test(markdown);
+  }
+
+  function parseTimelineMarkdown(markdown, sourceName = "import.md") {
+    const tracksByName = new Map();
+    const events = [];
+    let phase = "";
+
+    markdown.split(/\r?\n/).forEach((line, index) => {
+      const heading = line.match(/^##\s+(FAZA\s+\d+\s+—\s+.+?)(?:\s+\*\(|\s+\(|$)/);
+      if (heading) {
+        phase = stripMd(heading[1]).trim();
+        return;
+      }
+
+      const item = line.match(/^\s*-\s+\*\*(.+?)\*\*\s+·\s+(.+?)\s+\*\*(.+?)\*\*\s+[—-]\s+(.+)$/);
+      if (!item || !phase) return;
+
+      const dateLabel = stripMd(item[1].trim());
+      const arenas = parseArenas(item[2]);
+      const title = stripMd(item[3].trim());
+      const rawDescription = item[4].trim();
+      const timing = parseTiming(dateLabel);
+      const source = parseSource(rawDescription);
+      const status = parseStatus(rawDescription);
+      const cleanDescription = cleanDescriptionText(rawDescription);
+      const primaryArena = arenas[0] || "INNE";
+      const trackId = ensureTrack(tracksByName, primaryArena);
+
+      events.push({
+        id: uid("ev"),
+        title,
+        description: cleanDescription,
+        start: timing.start,
+        end: timing.end,
+        point: timing.point,
+        openEnded: timing.openEnded,
+        dateLabel,
+        trackId,
+        arenas,
+        source,
+        status: normalizeStatus(status),
+        tags: [],
+        phase,
+        line: index + 1
+      });
+    });
+
+    appendDecisionEvents(events, tracksByName, markdown);
+
+    const tracks = Array.from(tracksByName.values());
+    return { version: MODEL_VERSION, sourceName, tracks, events, createdAt: new Date().toISOString() };
+  }
+
+  function parseProcessMarkdown(markdown, sourceName = "procesy_i_epoki.md") {
+    const tracksByName = new Map();
+    const events = [];
+    const laneSlots = new Map();
+    const lines = markdown.split(/\r?\n/);
+    let section = "";
+
+    for (let index = 0; index < lines.length; index += 1) {
+      const sectionMatch = lines[index].match(/^##\s+(.+)/);
+      if (sectionMatch) {
+        section = stripMd(sectionMatch[1]).trim();
+        continue;
+      }
+
+      const header = lines[index].match(/^\*\*((A|B)(\d+))\s+\u00b7\s+(.+?)\*\*\s+\u2014\s+\*(.+?)\*(.*)$/);
+      if (!header) continue;
+
+      const code = header[1];
+      const group = header[2];
+      const rawTitle = stripMd(header[4]).trim();
+      const dateLabel = stripMd(header[5]).trim();
+      const trailing = header[6] || "";
+      const descriptionLines = [];
+
+      while (index + 1 < lines.length) {
+        const next = lines[index + 1];
+        if (/^\*\*(?:A|B)\d+\s+\u00b7/.test(next) || /^##\s+/.test(next) || /^---\s*$/.test(next)) break;
+        if (next.trim()) descriptionLines.push(next.trim());
+        index += 1;
+      }
+
+      const rawDescription = descriptionLines.join(" ");
+      const timing = processTiming(code, dateLabel);
+      const trackName = processTrackName(code, group);
+      const trackId = ensureTrack(tracksByName, trackName);
+      const status = processStatus(`${dateLabel} ${trailing} ${rawDescription}`);
+      const layer = group === "A" ? "era" : "clip";
+      const title = layer === "era" ? (ERA_TITLES[code] || rawTitle) : rawTitle;
+      const event = {
+        id: `proc-${code.toLowerCase()}`,
+        title,
+        description: cleanDescriptionText(rawDescription),
+        start: timing.start,
+        end: timing.end,
+        point: false,
+        openEnded: Boolean(timing.openEnded),
+        dateLabel,
+        trackId,
+        lane: reserveLane(laneSlots, layer === "era" ? "era:global" : trackId, timing.start, timing.end),
+        layer,
+        arenas: [trackName],
+        source: parseProcessSources(rawDescription),
+        status: normalizeStatus(status),
+        tags: [],
+        phase: section || (group === "A" ? "EPOKI" : "PROCESY"),
+        line: index + 1
+      };
+      events.push(event);
+    }
+
+    const tracks = ["ZIEMIA", "KOSMOS", "MARS"].map((name) => tracksByName.get(name)).filter(Boolean);
+    return { version: MODEL_VERSION, sourceName, tracks, events, createdAt: new Date().toISOString() };
+  }
+
+  function processTiming(code, label) {
+    if (PROCESS_TIMINGS[code]) return PROCESS_TIMINGS[code];
+
+    const gregorianRange = label.match(/\[(\d{4})\s*[–-]\s*(\d{4})\]/);
+    if (gregorianRange) {
+      return {
+        start: Number(gregorianRange[1]) - DEFAULT_GREGORIAN_ZERO_YEAR,
+        end: Number(gregorianRange[2]) - DEFAULT_GREGORIAN_ZERO_YEAR
+      };
+    }
+
+    const t = label.toLowerCase().replace(/≈|~/g, "").replace(/\s+/g, " ");
+    if (t.includes("teraz")) {
+      const nums = [...t.matchAll(/-?\d+/g)].map((m) => Number(m[0]));
+      return { start: nums[0] ?? NOW - 80, end: NOW, openEnded: true };
+    }
+    if (t.includes("przed 0")) return { start: -60, end: 0 };
+
+    const nums = [...t.matchAll(/-?\d+/g)].map((m) => Number(m[0]));
+    if (nums.length >= 2) return { start: nums[0], end: nums[1] };
+    if (nums.length === 1) return { start: nums[0], end: nums[0] + 30 };
+    return { start: 0, end: NOW };
+  }
+
+  function processTrackName(code, group) {
+    return PROCESS_TRACKS[code] || "MARS";
+  }
+
+  function reserveLane(laneSlots, scope, start, end) {
+    const slots = laneSlots.get(scope) || [];
+    let lane = slots.findIndex((slotEnd) => slotEnd <= start);
+    if (lane === -1) lane = slots.length;
+    slots[lane] = end + 2;
+    laneSlots.set(scope, slots);
+    return lane;
+  }
+
+  function processStatus(text) {
+    return /rozbieżność|spór|konflikt/i.test(text) ? "red" : "green";
+  }
+
+  function parseProcessSources(text) {
+    const snippets = [...text.matchAll(/\*\(([^)]+)\)\*/g)].map((match) => match[1]).join(", ");
+    const sourceText = snippets || text;
+    const sources = ["D", "K", "P", "F"].filter((source) => new RegExp(`\\b${source}\\b`).test(sourceText));
+    return sources.length ? sources.join(",") : "AUTO";
+  }
+
+  function parseProcessTags(code, trackName, text) {
+    const sourceTags = eventSourceList({ source: parseProcessSources(text) });
+    return uniqueTags([code, trackName, ...sourceTags]);
+  }
+
+  function appendProcessMilestones(events, parent, code, trackId) {
+    (PROCESS_MILESTONES[code] || []).forEach((milestone) => {
+      if (milestone.at < parent.start || milestone.at > parent.end) return;
+      events.push({
+        id: `pin-${code.toLowerCase()}-${milestone.at}`,
+        title: milestone.title,
+        description: milestone.description,
+        start: milestone.at,
+        end: milestone.at,
+        point: true,
+        openEnded: false,
+        dateLabel: `pp ${milestone.at}`,
+        trackId,
+        arenas: parent.arenas,
+        source: "AUTO",
+        status: normalizeStatus(milestone.status || parent.status || "green"),
+        tags: [],
+        phase: parent.title,
+        line: parent.line
+      });
+    });
+  }
+
+  function upgradeState(nextState) {
+    const previousVersion = nextState.version || 1;
+    nextState.version = previousVersion;
+    if (previousVersion < 3 && !nextState.tracks.some((track) => track.name === "DECYZJE")) {
+      const tracksByName = new Map(nextState.tracks.map((track) => [track.name.toUpperCase(), track]));
+      appendDecisionEvents(nextState.events, tracksByName, "");
+      nextState.tracks = Array.from(tracksByName.values());
+    }
+    if (previousVersion < 6) normalizeDefaultEraTitles(nextState);
+    assignMissingLanes(nextState, { reflowEras: previousVersion < 6 });
+    nextState.gregorianZeroYear = normalizeGregorianZeroYear(nextState.gregorianZeroYear);
+    nextState.events.forEach(normalizeEvent);
+    nextState.version = MODEL_VERSION;
+    return nextState;
+  }
+
+  function normalizeGregorianZeroYear(value) {
+    const year = Math.round(Number(value));
+    return Number.isFinite(year) ? clamp(year, 1800, 2600) : DEFAULT_GREGORIAN_ZERO_YEAR;
+  }
+
+  function normalizeDefaultEraTitles(nextState) {
+    nextState.events
+      .filter((event) => event.layer === "era")
+      .forEach((event) => {
+        event.title = ERA_TITLE_ALIASES[event.title] || event.title;
+      });
+  }
+
+  function assignMissingLanes(nextState, options = {}) {
+    const laneSlots = new Map();
+    nextState.events
+      .filter((event) => !event.point)
+      .sort((a, b) => a.start - b.start || a.end - b.end)
+      .forEach((event) => {
+        const layer = event.layer === "era" ? "era" : "clip";
+        const shouldReflowEra = options.reflowEras && layer === "era";
+        if (Number.isFinite(Number(event.lane)) && !shouldReflowEra) return;
+        event.lane = reserveLane(laneSlots, layer === "era" ? "era:global" : event.trackId, event.start, event.end);
+      });
+    nextState.events
+      .filter((event) => event.point)
+      .forEach((event) => {
+        if (!Number.isFinite(Number(event.lane))) event.lane = 0;
+      });
+  }
+
+  function appendDecisionEvents(events, tracksByName, markdown) {
+    const decisions = parseDecisionPoints(markdown);
+    const source = decisions.length ? decisions : DEFAULT_DECISIONS;
+    const trackId = ensureTrack(tracksByName, "DECYZJE");
+
+    source.forEach((decision, index) => {
+      const start = decisionTime(decision.title, index);
+      events.push({
+        id: uid("ev"),
+        title: `${decision.nr ? decision.nr + " · " : ""}${decision.title}`,
+        description: [decision.question, decision.description].filter(Boolean).join("\n\n"),
+        start,
+        end: start,
+        point: true,
+        openEnded: false,
+        dateLabel: `pp ${start}`,
+        trackId,
+        arenas: ["DECYZJE"],
+        source: "DEC",
+        status: normalizeStatus("conflict"),
+        tags: [],
+        phase: "PUNKTY DECYZYJNE",
+        line: decision.line || null
+      });
+    });
+  }
+
+  function normalizeEvent(event) {
+    event.status = normalizeStatus(event.status);
+    event.description = cleanDescriptionText(event.description || "");
+    event.tags = uniqueTags(shouldClearAutoTags(event) ? [] : (event.tags || []));
+    event.layer = event.layer === "era" ? "era" : "clip";
+    event.lane = Math.max(0, Math.floor(Number(event.lane) || 0));
+    return event;
+  }
+
+  function normalizeStatus(value) {
+    const key = String(value || "green").trim();
+    return STATUS[key] ? key : (STATUS_ALIASES[key] || "green");
+  }
+
+  function shouldClearAutoTags(event) {
+    const tags = uniqueTags(event.tags || []);
+    if (!tags.length) return false;
+    const code = String(event.title || "").match(/^(A|B)\d+/)?.[0] || "";
+    const autoTags = uniqueTags([
+      code,
+      ...(event.arenas || []),
+      ...eventSourceList(event),
+      phaseCode(event.phase),
+      "PIN",
+      "AUTO",
+      "DEC",
+      "decyzja"
+    ]);
+    if (!autoTags.length) return false;
+    const allowed = new Set(autoTags.map((tag) => tag.toLocaleLowerCase("pl")));
+    return tags.every((tag) => allowed.has(tag.toLocaleLowerCase("pl")));
+  }
+
+  function initialTags(source, arenas = [], phase = "") {
+    return uniqueTags([...eventSourceList({ source }), ...(arenas || []), phaseCode(phase)].filter(Boolean));
+  }
+
+  function uniqueTags(values) {
+    const seen = new Set();
+    return values
+      .flatMap((value) => String(value || "").split(","))
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .filter((value) => {
+        const key = value.toLocaleLowerCase("pl");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }
+
+  function phaseCode(phase) {
+    return String(phase || "").match(/\b(A|B|FAZA)\s*\d+/i)?.[0] || "";
+  }
+
+  function parseDecisionPoints(markdown) {
+    const lines = markdown.split(/\r?\n/);
+    const decisions = [];
+    let inSection = false;
+    let current = null;
+
+    lines.forEach((line, index) => {
+      if (/^##\s+Punkty decyzyjne/i.test(line)) {
+        inSection = true;
+        return;
+      }
+      if (inSection && /^##\s+/.test(line)) {
+        if (current) decisions.push(current);
+        current = null;
+        inSection = false;
+        return;
+      }
+      if (!inSection) return;
+
+      const header = line.match(/^\*\*(\d+)\s+·\s+(.+?)\*\*\s+[—-]\s+(.+)$/);
+      if (header) {
+        if (current) decisions.push(current);
+        current = {
+          nr: header[1],
+          title: stripMd(header[2]).trim(),
+          question: stripMd(header[3]).trim(),
+          description: "",
+          line: index + 1
+        };
+        return;
+      }
+
+      if (current && /^\s*-\s+/.test(line)) {
+        current.description += `${current.description ? "\n" : ""}${stripMd(line.replace(/^\s*-\s+/, "")).trim()}`;
+      }
+    });
+
+    if (current) decisions.push(current);
+    return decisions;
+  }
+
+  function decisionTime(title, index) {
+    const normalized = stripMd(title).toLowerCase();
+    const key = Object.keys(DECISION_TIMES).find((candidate) => normalized.includes(candidate));
+    return key ? DECISION_TIMES[key] : NOW + index * 5;
+  }
+
+  function ensureTrack(map, name) {
+    const key = name.toUpperCase();
+    if (!map.has(key)) {
+      map.set(key, {
+        id: `track-${slug(key)}`,
+        name: key,
+        color: TRACK_COLORS[key] || "#c9b27a"
+      });
+    }
+    return map.get(key).id;
+  }
+
+  function parseArenas(text) {
+    const out = [];
+    const matches = text.matchAll(/\[([^\]]+)\]/g);
+    for (const match of matches) out.push(match[1].trim().toUpperCase());
+    return out;
+  }
+
+  function parseSource(text) {
+    const src = text.match(/\*\(([^)]+)\)\*/);
+    return src ? src[1].replace(/\s+/g, " ").trim() : "";
+  }
+
+  function parseStatus(text) {
+    if (/\[KONFLIKT\b/i.test(text)) return "conflict";
+    if (/\[\+DA\]/i.test(text)) return "da";
+    if (/\[1×\]|\[1x\]/i.test(text)) return "one";
+    return "ok";
+  }
+
+  function parseTiming(label) {
+    const t = label.toLowerCase().replace(/\s+/g, " ").trim();
+    if (t.includes("teraz")) return { start: NOW, end: NOW, point: true, openEnded: false };
+    if (t.includes("przed 0")) return { start: -30, end: 0, point: false, openEnded: false };
+
+    const nums = [...t.matchAll(/-?\d+/g)].map((m) => Number(m[0]));
+    if (!nums.length) return { start: NOW, end: NOW, point: true, openEnded: false };
+
+    const start = nums[0];
+    const hasRange = /[–-]/.test(t.replace(/^pp\s*/, "")) && nums.length > 1;
+    const openEnded = /\+|trwa|→/.test(t);
+    let end = start;
+
+    if (hasRange) end = nums[1];
+    else if (/trwa|→/.test(t)) end = Math.max(start + 20, NOW + 15);
+    else if (openEnded) end = start + 25;
+
+    if (end < start) [end] = [start];
+    return { start, end, point: end === start && !openEnded, openEnded };
+  }
+
+  function cleanDescriptionText(text) {
+    return stripMd(text
+      .replace(/\s*\*\([^)]*\)\*/g, "")
+      .replace(/\s*\((?:D|K|P|F|Marcin|Piotr)(?:\s*(?:\/|,|;)\s*(?:D|K|P|F|Marcin|Piotr|P-Eidolon))*\)\s*:?\s*/gi, " ")
+      .replace(/\s*`\[(?:OK|\+DA|1×|1x|KONFLIKT[^\]]*)\]`/gi, "")
+      .replace(/\s*\[(?:OK|\+DA|1×|1x|KONFLIKT[^\]]*)\]/gi, ""))
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function stripMd(text) {
+    return text
+      .replace(/`/g, "")
+      .replace(/\*\*/g, "")
+      .replace(/\*/g, "")
+      .replace(/_/g, "");
+  }
+
+  function slug(text) {
+    return text.toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/ł/g, "l")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
+  function bindChrome() {
+    dom.toggleGregorian.addEventListener("click", toggleGregorianCalendar);
+    dom.gregorianZeroYear.addEventListener("change", updateGregorianZeroYear);
+    dom.toggleToolbar.addEventListener("click", toggleToolbar);
+    dom.manualSave.addEventListener("click", saveCheckpoint);
+    dom.manualLoad.addEventListener("click", loadCheckpoint);
+    $("#toolSelect").addEventListener("click", () => setTool("select"));
+    $("#toolPoint").addEventListener("click", () => setTool("point"));
+    $("#toolRange").addEventListener("click", () => setTool("range"));
+    $("#addEra").addEventListener("click", addEra);
+    $("#addTrack").addEventListener("click", addTrack);
+    $("#duplicateEvent").addEventListener("click", duplicateSelected);
+    $("#deleteEvent").addEventListener("click", deleteSelected);
+    $("#importBtn").addEventListener("click", () => dom.mdFile.click());
+    $("#exportPng").addEventListener("click", exportTimelinePng);
+    $("#exportMd").addEventListener("click", exportMarkdown);
+    $("#exportJson").addEventListener("click", exportJson);
+    $("#resetSeed").addEventListener("click", resetSeed);
+    dom.zoom.addEventListener("input", () => {
+      pxPerYear = Number(dom.zoom.value);
+      renderTimelineOnly();
+    });
+    dom.snap.addEventListener("change", renderMeters);
+    dom.mdFile.addEventListener("change", importMarkdownFile);
+    dom.rulerScroll.addEventListener("scroll", () => { dom.rowsScroll.scrollLeft = dom.rulerScroll.scrollLeft; });
+    dom.rowsScroll.addEventListener("scroll", () => {
+      dom.rulerScroll.scrollLeft = dom.rowsScroll.scrollLeft;
+      dom.trackHeads.scrollTop = dom.rowsScroll.scrollTop;
+    });
+    document.addEventListener("keydown", handleTimelineKeydown);
+    document.addEventListener("pointerdown", (ev) => {
+      if (!ev.target.closest(".point-popover") && !ev.target.closest(".embedded-point") && !ev.target.closest(".orphan-point")) {
+        closePointPopover();
+      }
+    });
+  }
+
+  function toggleGregorianCalendar() {
+    showGregorian = !showGregorian;
+    dom.toggleGregorian.setAttribute("aria-pressed", String(showGregorian));
+    dom.toggleGregorian.textContent = showGregorian ? "p.p." : "greg.";
+    renderTimelineOnly();
+    renderInspector();
+  }
+
+  function syncCalendarControls() {
+    dom.gregorianZeroYear.value = String(calendarZeroYear());
+  }
+
+  function calendarZeroYear() {
+    return normalizeGregorianZeroYear(state?.gregorianZeroYear);
+  }
+
+  function updateGregorianZeroYear() {
+    const next = normalizeGregorianZeroYear(dom.gregorianZeroYear.value);
+    dom.gregorianZeroYear.value = String(next);
+    if (next === calendarZeroYear()) return;
+    pushUndoSnapshot();
+    state.gregorianZeroYear = next;
+    renderTimelineOnly();
+    renderInspector();
+    renderMeters();
+    toast("Zmieniono kalendarz - kliknij zapisz");
+  }
+
+  function toggleToolbar() {
+    toolbarExpanded = !toolbarExpanded;
+    syncToolbarState();
+    renderTimelineOnly();
+  }
+
+  function syncToolbarState() {
+    dom.topbar.classList.toggle("is-collapsed", !toolbarExpanded);
+    dom.toggleToolbar.setAttribute("aria-expanded", String(toolbarExpanded));
+    dom.toggleToolbar.textContent = toolbarExpanded ? "zwiń" : "więcej";
+    dom.toggleToolbar.title = toolbarExpanded ? "Zwiń górne menu" : "Rozwiń górne menu";
+  }
+
+  function saveCheckpoint() {
+    const stateCopy = structuredClone(state);
+    const payload = {
+      savedAt: new Date().toISOString(),
+      selectedId,
+      selectedIds: Array.from(selectedIds),
+      activeTag,
+      state: stateCopy
+    };
+    localStorage.setItem(STORE_KEY, JSON.stringify(stateCopy));
+    localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(payload));
+    checkpointMeta = { savedAt: payload.savedAt };
+    renderMeters();
+    toast("Zapisano");
+  }
+
+  function loadCheckpoint() {
+    const raw = localStorage.getItem(CHECKPOINT_KEY);
+    if (!raw) {
+      toast("Brak zapisanego punktu kontrolnego");
+      return;
+    }
+    try {
+      const payload = JSON.parse(raw);
+      if (!payload?.state?.tracks?.length || !Array.isArray(payload.state.events)) throw new Error("Bad checkpoint");
+      pushUndoSnapshot();
+      state = upgradeState(payload.state);
+      selectedId = payload.selectedId && state.events.some((event) => event.id === payload.selectedId)
+        ? payload.selectedId
+        : state.events[0]?.id || null;
+      const ids = Array.isArray(payload.selectedIds) ? payload.selectedIds.filter((id) => getEvent(id)) : [];
+      selectedIds = new Set(ids.length ? ids : (selectedId ? [selectedId] : []));
+      activeTag = payload.activeTag || null;
+      checkpointMeta = { savedAt: payload.savedAt || null };
+      syncCalendarControls();
+      render();
+      toast("Wczytano zapisany stan");
+    } catch (_err) {
+      toast("Nie udało się wczytać zapisu");
+    }
+  }
+
+  function readCheckpointMeta() {
+    try {
+      const raw = localStorage.getItem(CHECKPOINT_KEY);
+      if (!raw) return null;
+      const payload = JSON.parse(raw);
+      return payload?.savedAt ? { savedAt: payload.savedAt } : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function historySnapshot() {
+    return {
+      state: structuredClone(state),
+      selectedId,
+      selectedIds: Array.from(selectedIds),
+      activeTag,
+      showGregorian
+    };
+  }
+
+  function pushUndoSnapshot() {
+    undoStack.push(historySnapshot());
+    if (undoStack.length > 80) undoStack.shift();
+    redoStack = [];
+  }
+
+  function restoreSnapshot(snapshot) {
+    state = upgradeState(structuredClone(snapshot.state));
+    selectedId = snapshot.selectedId && state.events.some((event) => event.id === snapshot.selectedId)
+      ? snapshot.selectedId
+      : state.events[0]?.id || null;
+    const ids = Array.isArray(snapshot.selectedIds) ? snapshot.selectedIds.filter((id) => getEvent(id)) : [];
+    selectedIds = new Set(ids.length ? ids : (selectedId ? [selectedId] : []));
+    activeTag = snapshot.activeTag || null;
+    showGregorian = Boolean(snapshot.showGregorian);
+    dom.toggleGregorian.setAttribute("aria-pressed", String(showGregorian));
+    dom.toggleGregorian.textContent = showGregorian ? "p.p." : "greg.";
+    syncCalendarControls();
+    render();
+  }
+
+  function undoChange() {
+    if (!undoStack.length) {
+      toast("Brak zmian do cofnięcia");
+      return;
+    }
+    redoStack.push(historySnapshot());
+    restoreSnapshot(undoStack.pop());
+    toast("Cofnięto zmianę");
+  }
+
+  function redoChange() {
+    if (!redoStack.length) {
+      toast("Brak zmian do ponowienia");
+      return;
+    }
+    undoStack.push(historySnapshot());
+    restoreSnapshot(redoStack.pop());
+    toast("Ponowiono zmianę");
+  }
+
+  function markInteractionChanged() {
+    if (!interaction) return;
+    if (!interaction.historyPushed) {
+      pushUndoSnapshot();
+      interaction.historyPushed = true;
+    }
+    interaction.changed = true;
+  }
+
+  function capturePointer(target, pointerId) {
+    try {
+      target.setPointerCapture?.(pointerId);
+    } catch (_err) {
+      // Synthetic pointer events used in regression checks do not create an active pointer.
+    }
+  }
+
+  function handleTimelineKeydown(ev) {
+    const isShortcut = ev.ctrlKey || ev.metaKey;
+    const key = ev.key.toLowerCase();
+    if (!isShortcut && (ev.key === "ArrowUp" || ev.key === "ArrowDown") && !isTextEditingTarget(ev.target)) {
+      ev.preventDefault();
+      swapSelectedLane(ev.key === "ArrowUp" ? -1 : 1);
+      return;
+    }
+    if (isShortcut && key === "z") {
+      ev.preventDefault();
+      if (ev.shiftKey) redoChange();
+      else undoChange();
+      return;
+    }
+    if (isShortcut && key === "y") {
+      ev.preventDefault();
+      redoChange();
+      return;
+    }
+    if (ev.key !== "Escape") return;
+    if (ev.key === "Escape") {
+      $(".confirm-backdrop")?.remove();
+      closePointPopover();
+      return;
+    }
+  }
+
+  function isTextEditingTarget(target) {
+    return Boolean(target?.closest?.("input, textarea, select, [contenteditable='true']"));
+  }
+
+  function moveSelectedBy(delta) {
+    const event = getEvent(selectedId);
+    if (!event) return;
+    pushUndoSnapshot();
+    event.start += delta;
+    event.end += delta;
+    event.dateLabel = formatDateLabel(event);
+    saveAndRender(false);
+  }
+
+  function nudgeSelectedEdge(edge, delta) {
+    const event = getEvent(selectedId);
+    if (!event) return;
+    if (event.point) {
+      moveSelectedBy(delta);
+      return;
+    }
+    pushUndoSnapshot();
+    if (edge === "start") {
+      event.start = Math.min(event.start + delta, event.end - 1);
+    } else {
+      event.end = Math.max(event.end + delta, event.start + 1);
+    }
+    event.dateLabel = formatDateLabel(event);
+    saveAndRender(false);
+  }
+
+  function setTool(next) {
+    tool = next;
+    $("#toolSelect").setAttribute("aria-pressed", String(tool === "select"));
+    $("#toolPoint").setAttribute("aria-pressed", String(tool === "point"));
+    $("#toolRange").setAttribute("aria-pressed", String(tool === "range"));
+    renderTimelineOnly();
+  }
+
+  function recalcBounds() {
+    const starts = state.events.map((ev) => ev.start);
+    const ends = state.events.map((ev) => ev.end);
+    minYear = Math.floor((Math.min(-30, ...starts) - 10) / 10) * 10;
+    maxYear = Math.ceil((Math.max(NOW + 20, ...ends) + 10) / 10) * 10;
+    const totalYears = Math.max(80, maxYear - minYear);
+    dom.root.style.setProperty("--min-year", minYear);
+    dom.root.style.setProperty("--max-year", maxYear);
+    dom.root.style.setProperty("--total-years", totalYears);
+  }
+
+  function render() {
+    recalcBounds();
+    buildPointContainment();
+    layoutEventSlots();
+    renderFilterControls();
+    renderTracks();
+    renderTimelineOnly();
+    renderInspector();
+    renderMeters();
+  }
+
+  function renderFilterControls() {
+    const tags = Array.from(new Set(state.events.flatMap(eventTags))).sort(tagSort);
+    dom.sourceFilters.innerHTML = "";
+    tags.forEach((tag) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "filter-chip tag-chip";
+      btn.setAttribute("aria-pressed", String(activeTag === tag));
+      btn.innerHTML = `<span class="dot" style="background:${tagColor(tag)}"></span>${escapeHtml(tag)}`;
+      btn.addEventListener("click", () => {
+        activeTag = activeTag === tag ? null : tag;
+        render();
+      });
+      dom.sourceFilters.appendChild(btn);
+    });
+
+    dom.statusFilters.innerHTML = "";
+    Object.entries(STATUS).forEach(([status, color]) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "filter-chip color-chip";
+      btn.style.setProperty("--chip-color", color.border);
+      btn.title = `Ustaw kolor: ${color.label}`;
+      btn.setAttribute("aria-pressed", String(selectedIds.size > 0 && selectedEvents().every((event) => normalizeStatus(event.status) === status)));
+      btn.addEventListener("click", () => {
+        applyColorToSelection(status);
+      });
+      dom.statusFilters.appendChild(btn);
+    });
+  }
+
+  function applyColorToSelection(status) {
+    const targets = selectedEvents();
+    if (!targets.length) {
+      toast("Zaznacz elementy, aby nadać kolor");
+      return;
+    }
+    pushUndoSnapshot();
+    targets.forEach((event) => { event.status = status; });
+    saveAndRender(false);
+    toast(`Zmieniono kolor: ${STATUS[status].label}`);
+  }
+
+  function renderTimelineOnly() {
+    dom.root.style.setProperty("--px", pxPerYear);
+    const width = `${Math.max(900, (maxYear - minYear) * pxPerYear)}px`;
+    dom.ruler.style.width = width;
+    dom.arrange.style.width = width;
+    buildPointContainment();
+    layoutEventSlots();
+    syncTrackHeadHeights();
+    renderRuler();
+    renderRows();
+    renderMeters();
+  }
+
+  function layoutEventSlots() {
+    trackHeights = new Map();
+    trackLaneLayouts = new Map();
+    state.tracks.forEach((track) => {
+      const trackEvents = state.events
+        .filter((event) => event.trackId === track.id)
+        .filter((event) => event.layer !== "era")
+        .filter((event) => !isEmbeddedPoint(event))
+        .sort((a, b) => eventLane(a) - eventLane(b) || a.start - b.start || a.end - b.end);
+
+      let maxLane = 0;
+      const laneHeights = [];
+      trackEvents.forEach((event) => {
+        const durationWidth = event.point ? 13 : Math.max(18, (event.end - event.start) * pxPerYear);
+        event._clipHeight = event.point ? 13 : clipHeightFor(event, durationWidth);
+        const lane = eventLane(event);
+        maxLane = Math.max(maxLane, lane);
+        laneHeights[lane] = Math.max(laneHeights[lane] || 0, event._clipHeight);
+      });
+
+      const laneTops = [];
+      let y = EVENT_LANE_TOP;
+      for (let lane = 0; lane <= maxLane; lane += 1) {
+        laneTops[lane] = y;
+        y += (laneHeights[lane] || 48) + 14;
+      }
+
+      trackEvents.forEach((event) => {
+        const lane = eventLane(event);
+        event._slot = lane;
+        event._top = laneTops[lane] || EVENT_LANE_TOP;
+      });
+      trackLaneLayouts.set(track.id, { tops: laneTops, heights: laneHeights });
+      trackHeights.set(track.id, Math.max(104, y + 18));
+    });
+  }
+
+  function buildPointContainment() {
+    pointParentById = new Map();
+    pointsByRangeId = new Map();
+    const ranges = state.events.filter((event) => !event.point && event.layer !== "era");
+    const points = state.events.filter((event) => event.point);
+
+    points.forEach((point) => {
+      const parent = ranges
+        .filter((range) => range.trackId === point.trackId && point.start >= range.start && point.start <= range.end)
+        .sort((a, b) => (a.end - a.start) - (b.end - b.start))[0];
+      if (!parent) return;
+      pointParentById.set(point.id, parent.id);
+      if (!pointsByRangeId.has(parent.id)) pointsByRangeId.set(parent.id, []);
+      pointsByRangeId.get(parent.id).push(point);
+    });
+  }
+
+  function isEmbeddedPoint(event) {
+    return event.point && pointParentById.has(event.id);
+  }
+
+  function clipHeightFor(event, widthPx) {
+    const title = String(event.title || "");
+    const usableWidth = Math.max(24, widthPx - 18);
+    const charsPerLine = Math.max(4, Math.floor(usableWidth / 7.1));
+    const lines = clamp(Math.ceil(title.length / charsPerLine), 1, 6);
+    return clamp(32 + lines * 15, 48, 124);
+  }
+
+  function syncTrackHeadHeights() {
+    $$(".track-head", dom.trackHeads).forEach((head) => {
+      head.style.height = `${trackHeight(head.dataset.trackId)}px`;
+      $(".track-sub", head).textContent = `${countEvents(head.dataset.trackId)} klipów`;
+    });
+  }
+
+  function renderRuler() {
+    dom.ruler.innerHTML = "";
+    const major = pxPerYear >= 5 ? 20 : 50;
+    const minor = pxPerYear >= 7 ? 5 : 10;
+    for (let year = minYear; year <= maxYear; year += minor) {
+      const tick = document.createElement("div");
+      tick.className = "tick" + (year % major === 0 ? " major" : "");
+      tick.style.left = `${toX(year)}px`;
+      if (year % major === 0) {
+        tick.innerHTML = `<span>${showGregorian ? `${year} p.p.<br>${gregorianYear(year)} n.e.` : `${year} p.p.`}</span>`;
+      }
+      dom.ruler.appendChild(tick);
+    }
+  }
+
+  function renderTracks() {
+    dom.trackHeads.innerHTML = "";
+    state.tracks.forEach((track) => {
+      const head = document.createElement("div");
+      head.className = "track-head";
+      head.dataset.trackId = track.id;
+      head.style.height = `${trackHeight(track.id)}px`;
+      head.innerHTML = `
+        <span class="track-color" style="background:${escapeAttr(track.color)}"></span>
+        <span class="track-meta">
+          <input class="track-name" value="${escapeAttr(track.name)}" aria-label="Nazwa sciezki">
+          <span class="track-sub">${countEvents(track.id)} klipow</span>
+        </span>
+        <button class="track-del" type="button" title="Usun sciezke">×</button>
+      `;
+      $(".track-name", head).addEventListener("change", (ev) => {
+        pushUndoSnapshot();
+        track.name = ev.target.value.trim() || "ŚCIEŻKA";
+        saveAndRender(false);
+      });
+      $(".track-del", head).addEventListener("click", () => deleteTrack(track.id));
+      dom.trackHeads.appendChild(head);
+    });
+    const spacer = document.createElement("div");
+    spacer.className = "track-spacer";
+    dom.trackHeads.appendChild(spacer);
+  }
+
+  function renderRows() {
+    dom.arrange.innerHTML = "";
+    renderEraBands();
+    const playhead = document.createElement("div");
+    playhead.className = "playhead";
+    playhead.style.left = `${toX(NOW)}px`;
+    dom.arrange.appendChild(playhead);
+
+    state.tracks.forEach((track, idx) => {
+      const lane = document.createElement("div");
+      lane.className = "lane" + (tool !== "select" ? " is-armed" : "");
+      lane.dataset.trackId = track.id;
+      lane.style.height = `${trackHeight(track.id)}px`;
+      lane.addEventListener("pointerdown", (ev) => onLanePointerDown(ev, track.id));
+      dom.arrange.appendChild(lane);
+
+      state.events
+        .filter((event) => event.trackId === track.id)
+        .filter((event) => event.layer !== "era")
+        .filter((event) => !event.point)
+        .sort((a, b) => eventLane(a) - eventLane(b) || a.start - b.start || a.end - b.end)
+        .forEach((event) => lane.appendChild(renderClip(event, track)));
+
+      state.events
+        .filter((event) => event.trackId === track.id)
+        .filter((event) => event.layer !== "era")
+        .filter((event) => event.point && !pointParentById.has(event.id))
+        .sort((a, b) => eventLane(a) - eventLane(b) || a.start - b.start)
+        .forEach((event) => lane.appendChild(renderPointMarker(event, track)));
+    });
+    const spacer = document.createElement("div");
+    spacer.className = "lane lane-spacer";
+    dom.arrange.appendChild(spacer);
+    renderEraChips();
+  }
+
+  function renderEraBands() {
+    state.events
+      .filter((event) => event.layer === "era")
+      .filter((event) => !event.point)
+      .sort((a, b) => a.start - b.start || eventLane(a) - eventLane(b))
+      .forEach((event) => {
+      const band = document.createElement("div");
+      const color = clipColor(event);
+      const gradient = eraGradientStops(event);
+      band.className = `era-band ${selectedIds.has(event.id) ? "selected" : ""} ${tagClass(event)} ${isFiltered(event) ? "is-filtered" : ""}`;
+      band.dataset.eventId = event.id;
+      band.style.left = `${toX(event.start)}px`;
+      band.style.width = `${Math.max(1, toX(event.end) - toX(event.start))}px`;
+      band.style.top = "0px";
+      band.style.height = `${eraTimelineHeight()}px`;
+      band.style.setProperty("--era-border", hexAlpha(color.border, "88"));
+      band.style.setProperty("--era-soft", hexAlpha(color.border, "10"));
+      band.style.setProperty("--era-strong", hexAlpha(color.border, "34"));
+      band.style.setProperty("--era-fade-soft", gradient.soft);
+      band.style.setProperty("--era-fade-start", gradient.start);
+      dom.arrange.appendChild(band);
+    });
+  }
+
+  function renderEraChips() {
+    state.events
+      .filter((event) => event.layer === "era")
+      .filter((event) => !event.point)
+      .sort((a, b) => eventLane(a) - eventLane(b) || a.start - b.start)
+      .forEach((event) => {
+        const color = clipColor(event);
+        const chip = document.createElement("span");
+        chip.className = `era-chip ${selectedIds.has(event.id) ? "selected" : ""} ${tagClass(event)} ${isFiltered(event) ? "is-filtered" : ""}`;
+        chip.dataset.eventId = event.id;
+        chip.style.left = `${toX(event.start) + 8}px`;
+        chip.style.top = `${ERA_CHIP_TOP + eventLane(event) * ERA_CHIP_PITCH}px`;
+        chip.style.width = `${Math.max(96, toX(event.end) - toX(event.start) - 16)}px`;
+        chip.style.setProperty("--era-border", hexAlpha(color.border, "88"));
+        chip.innerHTML = `
+          <span class="resize-handle left" data-edge="left"></span>
+          ${escapeHtml(event.title)}
+          <span class="resize-handle right" data-edge="right"></span>
+        `;
+        chip.addEventListener("pointerdown", (ev) => onClipPointerDown(ev, event.id));
+        dom.arrange.appendChild(chip);
+      });
+  }
+
+  function renderClip(event, track) {
+    const clip = document.createElement("div");
+    const color = clipColor(event);
+    clip.className = `clip ${selectedIds.has(event.id) ? "selected" : ""} ${tagClass(event)} ${isFiltered(event) ? "is-filtered" : ""}`;
+    clip.dataset.eventId = event.id;
+    clip.style.left = `${toX(event.start)}px`;
+    clip.style.width = `${Math.max(18, (event.end - event.start) * pxPerYear)}px`;
+    clip.style.top = `${event._top || 12}px`;
+    clip.style.height = `${event._clipHeight || 48}px`;
+    clip.style.color = track.color;
+    clip.style.setProperty("--clip-border", color.border);
+    clip.style.setProperty("--clip-bg", color.bg);
+    const contained = pointsByRangeId.get(event.id) || [];
+    clip.innerHTML = `
+      <span class="resize-handle left" data-edge="left"></span>
+      <span class="clip-body">
+        <span class="clip-title">${escapeHtml(event.title)}</span>
+        <span class="clip-meta">${formatTagBadges(event)}${formatSpan(event)}</span>
+        ${contained.length ? `<span class="point-count">${contained.length}</span>` : ""}
+      </span>
+      <span class="resize-handle right" data-edge="right"></span>
+    `;
+    contained.forEach((point) => clip.appendChild(renderEmbeddedPoint(point, event, track)));
+    clip.addEventListener("pointerdown", (ev) => onClipPointerDown(ev, event.id));
+    clip.addEventListener("dblclick", (ev) => {
+      ev.stopPropagation();
+      selectEvent(event.id);
+      $(".title-input")?.focus();
+    });
+    return clip;
+  }
+
+  function renderEmbeddedPoint(point, range, track) {
+    const marker = document.createElement("button");
+    marker.type = "button";
+    marker.className = `embedded-point ${selectedIds.has(point.id) ? "selected" : ""} ${tagClass(point)} ${isFiltered(point) ? "is-filtered" : ""}`;
+    marker.title = point.title;
+    marker.dataset.eventId = point.id;
+    const rangeWidth = Math.max(18, (range.end - range.start) * pxPerYear);
+    const rawLeft = ((point.start - range.start) / Math.max(1, range.end - range.start)) * rangeWidth;
+    marker.style.left = `${rangeWidth < 40 ? rangeWidth / 2 : clamp(rawLeft, 18, rangeWidth - 18)}px`;
+    marker.style.background = clipColor(point).border || track.color;
+    marker.style.color = marker.style.background;
+    marker.addEventListener("pointerdown", (ev) => {
+      ev.stopPropagation();
+    });
+    marker.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (ev.ctrlKey || ev.metaKey) {
+        toggleSelection(point.id);
+        return;
+      }
+      selectEvent(point.id);
+      showPointPopover(point, ev.clientX, ev.clientY);
+    });
+    return marker;
+  }
+
+  function renderPointMarker(event, track) {
+    const marker = document.createElement("button");
+    marker.type = "button";
+    marker.className = `orphan-point ${selectedIds.has(event.id) ? "selected" : ""} ${tagClass(event)} ${isFiltered(event) ? "is-filtered" : ""}`;
+    marker.title = event.title;
+    marker.dataset.eventId = event.id;
+    marker.style.left = `${toX(event.start)}px`;
+    marker.style.top = `${event._top || 25}px`;
+    marker.style.background = clipColor(event).border || track.color;
+    marker.style.color = marker.style.background;
+    marker.addEventListener("pointerdown", (ev) => {
+      ev.stopPropagation();
+    });
+    marker.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (ev.ctrlKey || ev.metaKey) {
+        toggleSelection(event.id);
+        return;
+      }
+      selectEvent(event.id);
+      showPointPopover(event, ev.clientX, ev.clientY);
+    });
+    return marker;
+  }
+
+  function showPointPopover(point, x, y) {
+    closePointPopover();
+    const pop = document.createElement("div");
+    const parent = getEvent(pointParentById.get(point.id));
+    pop.className = "point-popover";
+    pop.innerHTML = `
+      <button type="button" aria-label="Zamknij">×</button>
+      <h3>${escapeHtml(point.title)}</h3>
+      <div class="meta">${escapeHtml(formatSpan(point))} · ${escapeHtml(trackNameById(point.trackId))}${parent ? ` · w zakresie: ${escapeHtml(parent.title)}` : ""}</div>
+      <p>${escapeHtml(point.description || "Brak opisu.")}</p>
+    `;
+    $("button", pop).addEventListener("click", closePointPopover);
+    document.body.appendChild(pop);
+
+    const width = pop.offsetWidth;
+    const height = pop.offsetHeight;
+    pop.style.left = `${clamp(x + 12, 12, window.innerWidth - width - 12)}px`;
+    pop.style.top = `${clamp(y + 12, 12, window.innerHeight - height - 12)}px`;
+  }
+
+  function closePointPopover() {
+    $(".point-popover")?.remove();
+  }
+
+  function onLanePointerDown(ev, trackId) {
+    if (ev.button !== 0 || ev.target.closest(".clip, .orphan-point, .embedded-point")) return;
+    if (tool === "select") {
+      ev.preventDefault();
+      closePointPopover();
+      const box = document.createElement("div");
+      box.className = "selection-box";
+      dom.arrange.appendChild(box);
+      interaction = {
+        type: "marquee",
+        additive: ev.ctrlKey || ev.metaKey,
+        startClientX: ev.clientX,
+        startClientY: ev.clientY,
+        box,
+        pointerId: ev.pointerId,
+        lane: ev.currentTarget
+      };
+      updateSelectionBox(ev.clientX, ev.clientY);
+      capturePointer(ev.currentTarget, ev.pointerId);
+      ev.currentTarget.addEventListener("pointermove", onPointerMove);
+      ev.currentTarget.addEventListener("pointerup", onPointerUp);
+      ev.currentTarget.addEventListener("pointercancel", onPointerUp);
+      return;
+    }
+
+    ev.preventDefault();
+    const lane = ev.currentTarget;
+    const start = snapYear(fromClientX(ev.clientX));
+    const targetLane = laneIndexFromY(trackId, ev.clientY);
+
+    if (tool === "point") {
+      const event = createEvent(trackId, start, start, true, targetLane);
+      pushUndoSnapshot();
+      state.events.push(event);
+      selectedId = event.id;
+      selectedIds = new Set([event.id]);
+      saveAndRender();
+      setTool("select");
+      return;
+    }
+
+    const draft = document.createElement("div");
+    draft.className = "draft";
+    draft.style.left = `${toX(start)}px`;
+    draft.style.width = `${Math.max(pxPerYear, 1)}px`;
+    draft.style.top = `${laneTopForTrack(trackId, targetLane)}px`;
+    lane.appendChild(draft);
+
+    interaction = { type: "create-range", trackId, start, lane: targetLane, draft, pointerId: ev.pointerId };
+    capturePointer(lane, ev.pointerId);
+    lane.addEventListener("pointermove", onPointerMove);
+    lane.addEventListener("pointerup", onPointerUp);
+    lane.addEventListener("pointercancel", onPointerUp);
+  }
+
+  function onClipPointerDown(ev, eventId) {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+
+    const event = getEvent(eventId);
+    if (!event) return;
+    const edge = ev.target.dataset.edge;
+    if ((ev.ctrlKey || ev.metaKey) && !edge) {
+      toggleSelection(eventId);
+      return;
+    }
+    if (!selectedIds.has(eventId) || edge) {
+      selectedId = eventId;
+      selectedIds = new Set([eventId]);
+      renderInspector();
+    }
+
+    const startYear = fromClientX(ev.clientX);
+    const startTrackIndex = trackIndexFromY(ev.clientY);
+    const movingIds = edge ? [eventId] : expandMovingIds(Array.from(selectedIds));
+    interaction = {
+      type: edge ? "resize" : "move",
+      edge,
+      eventId,
+      eventIds: movingIds,
+      beforeEvents: snapshotEvents(),
+      originals: movingIds.map((id) => {
+        const item = getEvent(id);
+        return {
+          id,
+          start: item.start,
+          end: item.end,
+          trackId: item.trackId,
+          lane: eventLane(item),
+          layer: item.layer || "clip",
+          trackIndex: state.tracks.findIndex((track) => track.id === item.trackId)
+        };
+      }),
+      startYear,
+      originalStart: event.start,
+      originalEnd: event.end,
+      originalTrackId: event.trackId,
+      originalLane: eventLane(event),
+      originalLayer: event.layer || "clip",
+      pointerId: ev.pointerId,
+      startTrackIndex
+    };
+
+    capturePointer(ev.currentTarget, ev.pointerId);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp, { once: true });
+    window.addEventListener("pointercancel", onPointerUp, { once: true });
+  }
+
+  function onPointerMove(ev) {
+    if (!interaction) return;
+
+    if (interaction.type === "marquee") {
+      updateSelectionBox(ev.clientX, ev.clientY);
+      return;
+    }
+
+    if (interaction.type === "create-range") {
+      const end = snapYear(fromClientX(ev.clientX));
+      const left = Math.min(interaction.start, end);
+      const right = Math.max(interaction.start, end);
+      interaction.draft.style.left = `${toX(left)}px`;
+      interaction.draft.style.width = `${Math.max(8, (right - left || Number(dom.snap.value)) * pxPerYear)}px`;
+      return;
+    }
+
+    const delta = snapDelta(fromClientX(ev.clientX) - interaction.startYear);
+    if (interaction.type === "move") {
+      const isEraMove = interaction.originalLayer === "era";
+      const targetIndex = isEraMove ? interaction.startTrackIndex : clamp(trackIndexFromY(ev.clientY), 0, state.tracks.length - 1);
+      const trackDelta = targetIndex - interaction.startTrackIndex;
+      const targetTrackId = state.tracks[targetIndex]?.id || interaction.originalTrackId;
+      const targetLane = isEraMove ? eraLaneFromY(ev.clientY) : laneIndexFromY(targetTrackId, ev.clientY);
+      const laneDelta = targetLane - interaction.originalLane;
+      interaction.originals.forEach((original) => {
+        const item = getEvent(original.id);
+        if (!item) return;
+        const duration = item.point ? 0 : original.end - original.start;
+        const nextStart = snapYear(original.start + delta);
+        const nextEnd = item.point ? nextStart : nextStart + duration;
+        const nextTrackIndex = original.layer === "era" ? original.trackIndex : clamp(original.trackIndex + trackDelta, 0, state.tracks.length - 1);
+        const nextTrackId = original.layer === "era" ? original.trackId : (state.tracks[nextTrackIndex]?.id || original.trackId);
+        const nextLane = Math.max(0, original.lane + laneDelta);
+        if (item.start !== nextStart || item.end !== nextEnd || item.trackId !== nextTrackId || eventLane(item) !== nextLane) {
+          markInteractionChanged();
+          item.start = nextStart;
+          item.end = nextEnd;
+          item.trackId = nextTrackId;
+          item.lane = nextLane;
+          item.dateLabel = formatDateLabel(item);
+        }
+      });
+      if (isEraMove) clearDropTargets();
+      else markDropTarget(state.tracks[targetIndex]?.id || interaction.originalTrackId);
+    } else if (interaction.type === "resize") {
+      const event = getEvent(interaction.eventId);
+      if (!event || event.point) return;
+      if (interaction.edge === "left") {
+        const nextStart = Math.min(snapYear(interaction.originalStart + delta), event.end - 1);
+        if (event.start !== nextStart) {
+          markInteractionChanged();
+          event.start = nextStart;
+          event.dateLabel = formatDateLabel(event);
+        }
+      } else {
+        const nextEnd = Math.max(snapYear(interaction.originalEnd + delta), event.start + 1);
+        if (event.end !== nextEnd) {
+          markInteractionChanged();
+          event.end = nextEnd;
+          event.dateLabel = formatDateLabel(event);
+        }
+      }
+    }
+    renderTimelineOnly();
+  }
+
+  function onPointerUp(ev) {
+    if (!interaction) return;
+
+    if (interaction.type === "marquee") {
+      const ids = idsInMarquee(ev.clientX, ev.clientY);
+      const moved = Math.abs(ev.clientX - interaction.startClientX) + Math.abs(ev.clientY - interaction.startClientY);
+      interaction.lane?.removeEventListener("pointermove", onPointerMove);
+      interaction.lane?.removeEventListener("pointerup", onPointerUp);
+      interaction.lane?.removeEventListener("pointercancel", onPointerUp);
+      interaction.box.remove();
+      if (ids.length) {
+        const next = interaction.additive ? uniqueTags([...selectedIds, ...ids]) : ids;
+        setSelection(next, ids[ids.length - 1]);
+      } else if (!interaction.additive) {
+        selectEvent(null);
+      }
+      interaction = null;
+      return;
+    }
+
+    if (interaction.type === "create-range") {
+      const end = snapYear(fromClientX(ev.clientX));
+      const left = Math.min(interaction.start, end);
+      const right = Math.max(interaction.start, end);
+      const duration = right - left || Number(dom.snap.value);
+      const beforeEvents = snapshotEvents();
+      const event = createEvent(interaction.trackId, left, left + duration, false, interaction.lane);
+      pushUndoSnapshot();
+      state.events.push(event);
+      selectedId = event.id;
+      selectedIds = new Set([event.id]);
+      const changedRangeIds = resolveRangeCollisions([event.id], { direction: 0 });
+      cleanupPointsAfterRangeChanges(beforeEvents, changedRangeIds);
+      interaction.draft.remove();
+      setTool("select");
+    }
+
+    if (interaction.type === "move" && interaction.changed) {
+      const primaryOriginal = interaction.originals.find((item) => item.id === interaction.eventId);
+      const primaryCurrent = getEvent(interaction.eventId);
+      const direction = primaryOriginal && primaryCurrent ? Math.sign(primaryCurrent.start - primaryOriginal.start) : 0;
+      const changedRangeIds = resolveRangeCollisions(interaction.eventIds, { direction });
+      cleanupPointsAfterRangeChanges(interaction.beforeEvents, changedRangeIds);
+      syncSelectionAfterDeletions();
+    }
+
+    if (interaction.type === "resize" && interaction.changed) {
+      const direction = interaction.edge === "left" ? -1 : 1;
+      const changedRangeIds = resolveRangeCollisions([interaction.eventId], { direction, edge: interaction.edge });
+      cleanupPointsAfterRangeChanges(interaction.beforeEvents, changedRangeIds);
+      syncSelectionAfterDeletions();
+    }
+
+    const shouldRenderChange = interaction.changed || interaction.type === "create-range";
+    const shouldRenderSelection = !shouldRenderChange && (interaction.type === "move" || interaction.type === "resize");
+    interaction = null;
+    clearDropTargets();
+    if (shouldRenderChange) saveAndRender();
+    else if (shouldRenderSelection) renderTimelineOnly();
+  }
+
+  function createEvent(trackId, start, end, point, lane = 0) {
+    return {
+      id: uid("ev"),
+      title: point ? "Nowy punkt" : "Nowe wydarzenie",
+      description: "",
+      start,
+      end,
+      point,
+      openEnded: false,
+      dateLabel: point ? `pp ${start}` : `pp ${start}–${end}`,
+      trackId,
+      lane,
+      layer: "clip",
+      arenas: [trackNameById(trackId)],
+      source: "WIP",
+      status: "violet",
+      tags: [],
+      phase: "WŁASNE",
+      line: null
+    };
+  }
+
+  function renderInspector() {
+    if (selectedIds.size > 1) {
+      const items = selectedEvents();
+      dom.insTitle.textContent = `Zaznaczono ${items.length} elementów`;
+      dom.insMeta.textContent = "przeciągnij dowolny zaznaczony element, aby przesunąć całą grupę";
+      dom.inspectorBody.innerHTML = `
+        <div class="form">
+          <div class="shortcut-note">Ctrl dodaje lub usuwa element z zaznaczenia. Możesz też przeciągnąć pusty obszar osi, żeby zaznaczyć prostokątem.</div>
+          <label>Wspólny kolor
+            <select data-bulk-color>
+              <option value="">— wybierz —</option>
+              ${Object.entries(STATUS).map(([key, color]) => `<option value="${key}">${escapeHtml(color.label)}</option>`).join("")}
+            </select>
+          </label>
+          <div class="contained-points">
+            ${items.map((item) => `<button type="button" class="contained-point" data-point-id="${item.id}">
+              <span>${escapeHtml(formatSpan(item))}</span>
+              <span>${escapeHtml(item.title)}</span>
+            </button>`).join("")}
+          </div>
+        </div>
+      `;
+      $("[data-bulk-color]", dom.inspectorBody).addEventListener("change", (ev) => {
+        if (!ev.target.value) return;
+        applyColorToSelection(ev.target.value);
+      });
+      $$(".contained-point", dom.inspectorBody).forEach((button) => {
+        button.addEventListener("click", () => {
+          selectEvent(button.dataset.pointId);
+          scrollToEvent(button.dataset.pointId);
+        });
+      });
+      return;
+    }
+
+    const event = getEvent(selectedId);
+    if (!event) {
+      dom.insTitle.textContent = "Inspektor";
+      dom.insMeta.textContent = "wybierz klip albo utworz nowy";
+      dom.inspectorBody.innerHTML = `<div class="empty-state">Brak zaznaczonego klipu.</div>`;
+      return;
+    }
+
+    dom.insTitle.textContent = event.title || "Klip bez tytułu";
+    const layerLabel = event.layer === "era" ? "era globalna" : trackNameById(event.trackId);
+    dom.insMeta.textContent = `${formatSpan(event)} · ${layerLabel} · ${event.phase || "bez fazy"}`;
+    const childPoints = event.point ? [] : (pointsByRangeId.get(event.id) || []);
+    const parentRange = event.point ? getEvent(pointParentById.get(event.id)) : null;
+    dom.inspectorBody.innerHTML = `
+      <div class="form">
+        ${parentRange ? `<div class="shortcut-note">Punkt należy do zakresu: <b>${escapeHtml(parentRange.title)}</b></div>` : ""}
+        <label>Tytuł
+          <input class="title-input" data-field="title" value="${escapeAttr(event.title)}">
+        </label>
+        <div class="split">
+          <label>Start p.p.
+            <input type="number" data-field="start" value="${event.start}">
+          </label>
+          <label>Koniec p.p.
+            <input type="number" data-field="end" value="${event.end}" ${event.point ? "disabled" : ""}>
+          </label>
+        </div>
+        <div class="split">
+          <label>Typ
+            <select data-field="point">
+              <option value="true" ${event.point ? "selected" : ""}>punkt</option>
+              <option value="false" ${!event.point ? "selected" : ""}>zakres</option>
+            </select>
+          </label>
+          <label>Kolor
+            <select data-field="status">
+              ${Object.entries(STATUS).map(([key, color]) => `<option value="${key}" ${normalizeStatus(event.status) === key ? "selected" : ""}>${escapeHtml(color.label)}</option>`).join("")}
+            </select>
+          </label>
+        </div>
+        <div class="split">
+          ${event.layer === "era" ? `
+            <label>Warstwa
+              <input value="era globalna" disabled>
+            </label>
+          ` : `
+            <label>Ścieżka
+              <select data-field="trackId">
+                ${state.tracks.map((track) => `<option value="${track.id}" ${track.id === event.trackId ? "selected" : ""}>${escapeHtml(track.name)}</option>`).join("")}
+              </select>
+            </label>
+          `}
+          <label>Tagi
+            <input data-field="tags" value="${escapeAttr((event.tags || []).join(", "))}">
+          </label>
+        </div>
+        <label>Areny
+          <input data-field="arenas" value="${escapeAttr(event.arenas.join(", "))}">
+        </label>
+        <label>Faza
+          <input data-field="phase" value="${escapeAttr(event.phase || "")}">
+        </label>
+        <label>Opis
+          <textarea data-field="description">${escapeHtml(event.description || "")}</textarea>
+        </label>
+        ${!event.point ? `
+          <label>Punkty w zakresie
+            <div class="contained-points">
+              ${childPoints.length ? childPoints
+                .sort((a, b) => a.start - b.start)
+                .map((point) => `<button type="button" class="contained-point" data-point-id="${point.id}">
+                  <span>${escapeHtml(formatSpan(point))}</span>
+                  <span>${escapeHtml(point.title)}</span>
+                </button>`).join("") : `<span class="shortcut-note">Brak punktów w tym zakresie. Punkt pojawi się tu automatycznie, jeśli ma tę samą ścieżkę i mieści się między startem a końcem zakresu.</span>`}
+            </div>
+          </label>
+        ` : ""}
+        <span class="shortcut-note">Mysz: najedź na lewy albo prawy bok zakresu i przeciągnij, żeby skrócić lub rozciągnąć. Ctrl dodaje elementy do zaznaczenia grupowego.</span>
+        <div class="actions">
+          <button type="button" id="makePoint">ustaw jako punkt</button>
+          <button type="button" id="makeRange">zakres +10 pp</button>
+          <button type="button" id="focusClip">pokaż klip</button>
+        </div>
+      </div>
+    `;
+
+    $$("[data-field]", dom.inspectorBody).forEach((input) => {
+      input.addEventListener("input", () => updateSelectedFromInspector(input));
+      input.addEventListener("change", () => updateSelectedFromInspector(input));
+    });
+    $$(".contained-point", dom.inspectorBody).forEach((button) => {
+      button.addEventListener("click", () => {
+        const point = getEvent(button.dataset.pointId);
+        if (!point) return;
+        selectEvent(point.id);
+        scrollToEvent(point.id);
+      });
+    });
+    $("#makePoint").addEventListener("click", () => {
+      if (event.point) return;
+      pushUndoSnapshot();
+      event.point = true;
+      event.end = event.start;
+      saveAndRender();
+    });
+    $("#makeRange").addEventListener("click", () => {
+      if (!event.point && event.end > event.start) return;
+      pushUndoSnapshot();
+      event.point = false;
+      event.end = Math.max(event.end, event.start + 10);
+      saveAndRender();
+    });
+    $("#focusClip").addEventListener("click", () => scrollToEvent(event.id));
+  }
+
+  function updateSelectedFromInspector(input) {
+    const event = getEvent(selectedId);
+    if (!event) return;
+    const field = input.dataset.field;
+    let value = input.value;
+
+    if (field === "start" || field === "end") value = Number(value);
+    if (field === "point") value = value === "true";
+    if (field === "arenas") value = value.split(",").map((x) => x.trim()).filter(Boolean);
+    if (field === "tags") value = uniqueTags(value.split(","));
+    if (field === "status") value = normalizeStatus(value);
+
+    if (JSON.stringify(event[field]) === JSON.stringify(value)) return;
+    const beforeEvents = snapshotEvents();
+    pushUndoSnapshot();
+    event[field] = value;
+    if (field === "point" && value) event.end = event.start;
+    if (field === "point" && !value && event.end <= event.start) event.end = event.start + Number(dom.snap.value);
+    if (field === "start" && event.point) event.end = event.start;
+    if (field === "end" && event.end < event.start) event.end = event.start;
+    event.dateLabel = event.point ? `pp ${event.start}` : `pp ${event.start}–${event.end}${event.openEnded ? " → trwa" : ""}`;
+
+    if (["start", "end", "trackId"].includes(field) && !event.point) {
+      const changedRangeIds = resolveRangeCollisions([event.id], { direction: 0 });
+      cleanupPointsAfterRangeChanges(beforeEvents, changedRangeIds);
+      syncSelectionAfterDeletions();
+    }
+
+    recalcBounds();
+    if (field === "tags" || field === "status") renderFilterControls();
+    renderTracks();
+    renderTimelineOnly();
+    if (["start", "end", "point", "trackId", "status", "tags"].includes(field)) {
+      renderInspector();
+    } else {
+      dom.insTitle.textContent = event.title || "Klip bez tytułu";
+      const layerLabel = event.layer === "era" ? "era globalna" : trackNameById(event.trackId);
+      dom.insMeta.textContent = `${formatSpan(event)} · ${layerLabel} · ${event.phase || "bez fazy"}`;
+    }
+  }
+
+  function selectEvent(id) {
+    selectedId = id;
+    selectedIds = new Set(id ? [id] : []);
+    renderTimelineOnly();
+    renderInspector();
+  }
+
+  function setSelection(ids, primaryId = null) {
+    selectedIds = new Set(ids.filter((id) => getEvent(id)));
+    selectedId = primaryId && selectedIds.has(primaryId)
+      ? primaryId
+      : (Array.from(selectedIds)[0] || null);
+    renderTimelineOnly();
+    renderInspector();
+  }
+
+  function toggleSelection(id) {
+    if (!id || !getEvent(id)) return;
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelection(Array.from(next), next.has(id) ? id : Array.from(next)[0] || null);
+  }
+
+  function selectedEvents() {
+    return Array.from(selectedIds).map(getEvent).filter(Boolean);
+  }
+
+  function swapSelectedLane(direction) {
+    const event = getEvent(selectedId);
+    if (!event || event.point) {
+      toast("Zaznacz zakres, żeby zamienić linię");
+      return;
+    }
+    const currentLane = eventLane(event);
+    const targetLane = currentLane + direction;
+    if (targetLane < 0) {
+      toast("Nie ma wyższej linii do zamiany");
+      return;
+    }
+    const changed = swapLaneWithNeighbor(event, currentLane, targetLane);
+    if (!changed) {
+      toast(direction < 0 ? "Nie ma wyższej linii do zamiany" : "Nie ma niższej linii do zamiany");
+      return;
+    }
+    render();
+    scrollToEvent(event.id);
+    toast("Zamieniono linie - kliknij zapisz");
+  }
+
+  function swapLaneWithNeighbor(referenceEvent, currentLane, targetLane) {
+    const scope = laneSwapScope(referenceEvent);
+    const currentLine = state.events.filter((event) => laneSwapScope(event) === scope && eventLane(event) === currentLane);
+    const targetLine = state.events.filter((event) => laneSwapScope(event) === scope && eventLane(event) === targetLane);
+    if (!currentLine.length || !targetLine.length) return false;
+
+    pushUndoSnapshot();
+    currentLine.forEach((event) => { event.lane = targetLane; });
+    targetLine.forEach((event) => { event.lane = currentLane; });
+    return true;
+  }
+
+  function laneSwapScope(event) {
+    if (!event) return "";
+    return event.layer === "era" ? "era:global" : `track:${event.trackId}`;
+  }
+
+  function addEra() {
+    const visibleStart = snapYear(minYear + dom.rowsScroll.scrollLeft / pxPerYear);
+    const start = Math.max(minYear, visibleStart);
+    const end = start + 40;
+    const trackId = state.tracks[0]?.id || "track-ziemia";
+    const event = {
+      id: uid("era"),
+      title: "Nowa era",
+      description: "",
+      start,
+      end,
+      point: false,
+      openEnded: false,
+      dateLabel: `pp ${start}–${end}`,
+      trackId,
+      lane: nextEraLane(start, end),
+      layer: "era",
+      arenas: ["GLOBAL"],
+      source: "WIP",
+      status: "amber",
+      tags: [],
+      phase: "ERA",
+      line: null
+    };
+    pushUndoSnapshot();
+    state.events.push(event);
+    selectedId = event.id;
+    selectedIds = new Set([event.id]);
+    saveAndRender();
+    scrollToEvent(event.id);
+    toast("Dodano erę - kliknij zapisz");
+  }
+
+  function nextEraLane(start, end) {
+    const slots = [];
+    state.events
+      .filter((event) => event.layer === "era" && !event.point)
+      .sort((a, b) => a.start - b.start || a.end - b.end)
+      .forEach((event) => {
+        const lane = eventLane(event);
+        slots[lane] = Math.max(slots[lane] || -Infinity, event.end + 2);
+      });
+    let lane = slots.findIndex((slotEnd) => slotEnd <= start);
+    if (lane === -1) lane = slots.length;
+    return lane;
+  }
+
+  function expandMovingIds(ids) {
+    const out = new Set(ids.filter((id) => getEvent(id)));
+    ids.forEach((id) => {
+      const event = getEvent(id);
+      if (!event || event.point || event.layer === "era") return;
+      (pointsByRangeId.get(id) || []).forEach((point) => out.add(point.id));
+    });
+    return Array.from(out);
+  }
+
+  function snapshotEvents() {
+    return new Map(state.events.map((event) => [event.id, {
+      id: event.id,
+      start: event.start,
+      end: event.end,
+      trackId: event.trackId,
+      lane: eventLane(event),
+      point: Boolean(event.point),
+      layer: event.layer || "clip"
+    }]));
+  }
+
+  function collisionScope(event) {
+    return event.layer === "era"
+      ? `era:${eventLane(event)}`
+      : `${event.trackId}:${eventLane(event)}`;
+  }
+
+  function rangesOverlap(a, b) {
+    return a.start < b.end && b.start < a.end;
+  }
+
+  function resolveRangeCollisions(movedIds, options = {}) {
+    const protectedIds = new Set(movedIds);
+    const movedRanges = movedIds
+      .map(getEvent)
+      .filter((event) => event && !event.point);
+    const changedRangeIds = new Set(movedRanges.map((event) => event.id));
+    const deleteIds = new Set();
+
+    movedRanges.forEach((moved) => {
+      state.events
+        .filter((other) => other && !other.point && !protectedIds.has(other.id))
+        .filter((other) => collisionScope(other) === collisionScope(moved))
+        .filter((other) => rangesOverlap(other, moved))
+        .forEach((other) => {
+          changedRangeIds.add(other.id);
+          if (trimRangeAgainstMovedRange(other, moved, options)) deleteIds.add(other.id);
+        });
+    });
+
+    if (deleteIds.size) {
+      state.events = state.events.filter((event) => !deleteIds.has(event.id));
+      deleteIds.forEach((id) => changedRangeIds.add(id));
+    }
+    return changedRangeIds;
+  }
+
+  function trimRangeAgainstMovedRange(other, moved, options = {}) {
+    if (moved.start <= other.start && moved.end >= other.end) return true;
+
+    if (moved.start <= other.start) {
+      other.start = moved.end;
+    } else if (moved.end >= other.end) {
+      other.end = moved.start;
+    } else {
+      const leftRemainder = moved.start - other.start;
+      const rightRemainder = other.end - moved.end;
+      if (options.edge === "left" || options.direction < 0) {
+        other.end = moved.start;
+      } else if (options.edge === "right" || options.direction > 0) {
+        other.start = moved.end;
+      } else if (leftRemainder >= rightRemainder) {
+        other.end = moved.start;
+      } else {
+        other.start = moved.end;
+      }
+    }
+
+    if (other.end <= other.start) return true;
+    other.dateLabel = formatDateLabel(other);
+    return false;
+  }
+
+  function cleanupPointsAfterRangeChanges(beforeEvents, changedRangeIds) {
+    if (!beforeEvents || !changedRangeIds?.size) return;
+    const removePointIds = new Set();
+    changedRangeIds.forEach((rangeId) => {
+      const beforeRange = beforeEvents.get(rangeId);
+      const afterRange = getEvent(rangeId);
+      const rangeLayer = afterRange?.layer || beforeRange?.layer;
+      if ((beforeRange?.point && !afterRange) || afterRange?.point || rangeLayer === "era") return;
+
+      state.events
+        .filter((event) => event.point)
+        .forEach((point) => {
+          const beforePoint = beforeEvents.get(point.id);
+          if (!beforeRange || !beforePoint) return;
+          const wasInside = beforePoint.trackId === beforeRange.trackId
+            && beforePoint.start >= beforeRange.start
+            && beforePoint.start <= beforeRange.end;
+          if (!wasInside) return;
+          const isInsideNow = afterRange
+            && point.trackId === afterRange.trackId
+            && point.start >= afterRange.start
+            && point.start <= afterRange.end;
+          if (!isInsideNow) removePointIds.add(point.id);
+        });
+    });
+
+    if (removePointIds.size) {
+      state.events = state.events.filter((event) => !removePointIds.has(event.id));
+    }
+  }
+
+  function syncSelectionAfterDeletions() {
+    const ids = Array.from(selectedIds).filter((id) => getEvent(id));
+    selectedIds = new Set(ids);
+    if (!selectedId || !getEvent(selectedId)) selectedId = ids[0] || state.events[0]?.id || null;
+  }
+
+  function addTrack() {
+    const base = "NOWA ŚCIEŻKA";
+    let name = base;
+    let i = 2;
+    while (state.tracks.some((track) => track.name === name)) name = `${base} ${i++}`;
+    pushUndoSnapshot();
+    state.tracks.push({ id: uid("track"), name, color: randomTrackColor() });
+    saveAndRender();
+    toast("Dodano ścieżkę");
+  }
+
+  async function deleteTrack(trackId) {
+    const track = state.tracks.find((item) => item.id === trackId);
+    if (!track) return;
+    const used = state.events.some((event) => event.trackId === trackId);
+    if (used) {
+      toast("Najpierw przenieś albo usuń klipy z tej ścieżki");
+      return;
+    }
+    if (!await confirmDelete(`ścieżkę ${track.name}`)) return;
+    pushUndoSnapshot();
+    state.tracks = state.tracks.filter((track) => track.id !== trackId);
+    saveAndRender();
+  }
+
+  function duplicateSelected() {
+    const event = getEvent(selectedId);
+    if (!event) return;
+    const copy = structuredClone(event);
+    copy.id = uid("ev");
+    copy.title = `${copy.title} kopia`;
+    copy.start += Number(dom.snap.value);
+    copy.end += Number(dom.snap.value);
+    pushUndoSnapshot();
+    state.events.push(copy);
+    selectedId = copy.id;
+    selectedIds = new Set([copy.id]);
+    saveAndRender();
+    scrollToEvent(copy.id);
+  }
+
+  async function deleteSelected() {
+    const targetIds = selectedIds.size ? Array.from(selectedIds) : (selectedId ? [selectedId] : []);
+    const targets = targetIds.map(getEvent).filter(Boolean);
+    if (!targets.length) return;
+    const label = targets.length === 1
+      ? (targets[0].title || "element")
+      : `${targets.length} elementy`;
+    if (!await confirmDelete(label)) return;
+    pushUndoSnapshot();
+    const toDelete = new Set(targets.map((event) => event.id));
+    state.events = state.events.filter((event) => !toDelete.has(event.id));
+    selectedId = state.events[0]?.id || null;
+    selectedIds = new Set(selectedId ? [selectedId] : []);
+    saveAndRender();
+  }
+
+  function resetSeed() {
+    pushUndoSnapshot();
+    state = parseMarkdown(seedMarkdown(), "procesy_i_epoki.md");
+    selectedId = state.events[0]?.id || null;
+    selectedIds = new Set(selectedId ? [selectedId] : []);
+    syncCalendarControls();
+    saveAndRender();
+    toast("Wczytano dane startowe z Markdowna");
+  }
+
+  function importMarkdownFile() {
+    const file = dom.mdFile.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pushUndoSnapshot();
+      state = parseMarkdown(String(reader.result || ""), file.name);
+      selectedId = state.events[0]?.id || null;
+      selectedIds = new Set(selectedId ? [selectedId] : []);
+      syncCalendarControls();
+      saveAndRender();
+      toast(`Zaimportowano ${file.name}`);
+      dom.mdFile.value = "";
+    };
+    reader.readAsText(file, "utf-8");
+  }
+
+  function exportJson() {
+    download(`timeline-daw-${dateStamp()}.json`, JSON.stringify(state, null, 2), "application/json");
+  }
+
+  function exportTimelinePng() {
+    recalcBounds();
+    buildPointContainment();
+    layoutEventSlots();
+
+    const scale = 2;
+    const sidebarW = 260;
+    const rulerH = 74;
+    const footerPad = 24;
+    const timelineW = Math.max(900, (maxYear - minYear) * pxPerYear);
+    const timelineH = eraTimelineHeight();
+    const width = Math.ceil(sidebarW + timelineW);
+    const height = Math.ceil(rulerH + timelineH + footerPad);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(width * scale);
+    canvas.height = Math.ceil(height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      toast("Nie udało się przygotować zrzutu");
+      return;
+    }
+    ctx.scale(scale, scale);
+    ctx.imageSmoothingEnabled = true;
+    drawTimelinePng(ctx, { sidebarW, rulerH, timelineW, timelineH, width, height });
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        toast("Nie udało się zapisać PNG");
+        return;
+      }
+      downloadBlob(`timeline-daw-zrzut-${dateStamp()}-2x.png`, blob);
+    }, "image/png");
+  }
+
+  function drawTimelinePng(ctx, frame) {
+    const { sidebarW, rulerH, timelineW, timelineH, width, height } = frame;
+    ctx.fillStyle = "#111015";
+    ctx.fillRect(0, 0, width, height);
+
+    drawExportRuler(ctx, frame);
+    drawExportEras(ctx, frame);
+    drawExportTracks(ctx, frame);
+    drawExportGrid(ctx, frame);
+    drawExportPlayhead(ctx, frame);
+    drawExportEraChips(ctx, frame);
+    drawExportClips(ctx, frame);
+
+    ctx.strokeStyle = "#ffffff20";
+    ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+    ctx.fillStyle = "#a99b89";
+    ctx.font = "10px Segoe UI, Arial, sans-serif";
+    ctx.fillText(`0 p.p. = ${calendarZeroYear()} n.e. · eksport ${new Date().toLocaleString("pl-PL")}`, 12, height - 8);
+  }
+
+  function drawExportRuler(ctx, frame) {
+    const { sidebarW, rulerH, timelineW } = frame;
+    ctx.fillStyle = "#18151b";
+    ctx.fillRect(0, 0, sidebarW + timelineW, rulerH);
+    ctx.fillStyle = "#e7dcc9";
+    ctx.font = "700 16px Segoe UI, Arial, sans-serif";
+    ctx.fillText("CyberCity Wars - timeline DAW", 14, 28);
+    ctx.fillStyle = "#a99b89";
+    ctx.font = "11px Segoe UI, Arial, sans-serif";
+    ctx.fillText(`${state.tracks.length} ścieżki · ${state.events.length} elementów`, 14, 48);
+
+    const major = pxPerYear >= 5 ? 20 : 50;
+    const minor = pxPerYear >= 7 ? 5 : 10;
+    ctx.strokeStyle = "#ffffff1d";
+    ctx.fillStyle = "#c9b27a";
+    ctx.font = "10px Consolas, monospace";
+    for (let year = minYear; year <= maxYear; year += minor) {
+      const x = sidebarW + exportX(year);
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, year % major === 0 ? 26 : 48);
+      ctx.lineTo(x + 0.5, rulerH);
+      ctx.stroke();
+      if (year % major === 0) {
+        ctx.fillText(`${year} p.p.`, x + 4, 22);
+        ctx.fillStyle = "#a99b89";
+        ctx.fillText(`${gregorianYear(year)} n.e.`, x + 4, 38);
+        ctx.fillStyle = "#c9b27a";
+      }
+    }
+    ctx.strokeStyle = "#ffffff24";
+    ctx.beginPath();
+    ctx.moveTo(0, rulerH + 0.5);
+    ctx.lineTo(sidebarW + timelineW, rulerH + 0.5);
+    ctx.stroke();
+  }
+
+  function drawExportEras(ctx, frame) {
+    const { sidebarW, rulerH, timelineH } = frame;
+    state.events
+      .filter((event) => event.layer === "era" && !event.point)
+      .sort((a, b) => a.start - b.start || eventLane(a) - eventLane(b))
+      .forEach((event) => {
+        const color = clipColor(event);
+        const x = sidebarW + exportX(event.start);
+        const w = Math.max(1, (event.end - event.start) * pxPerYear);
+        const gradient = ctx.createLinearGradient(x, 0, x + w, 0);
+        gradient.addColorStop(0, hexToRgba(color.border, 0.10));
+        gradient.addColorStop(0.68, hexToRgba(color.border, 0.12));
+        gradient.addColorStop(0.86, hexToRgba(color.border, 0.23));
+        gradient.addColorStop(1, hexToRgba(color.border, 0.02));
+        ctx.fillStyle = gradient;
+        ctx.fillRect(x, rulerH, w, timelineH);
+        ctx.strokeStyle = hexToRgba(color.border, 0.28);
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, rulerH);
+        ctx.lineTo(x + 0.5, rulerH + timelineH);
+        ctx.stroke();
+      });
+  }
+
+  function drawExportTracks(ctx, frame) {
+    const { sidebarW, rulerH, timelineW } = frame;
+    let y = rulerH;
+    state.tracks.forEach((track, index) => {
+      const h = trackHeight(track.id);
+      ctx.fillStyle = index % 2 ? "#16141a" : "#121116";
+      ctx.fillRect(0, y, sidebarW + timelineW, h);
+      ctx.fillStyle = "#19161d";
+      ctx.fillRect(0, y, sidebarW, h);
+      ctx.fillStyle = track.color || "#c9b27a";
+      ctx.fillRect(0, y, 5, h);
+      ctx.fillStyle = "#e7dcc9";
+      ctx.font = "700 16px Segoe UI, Arial, sans-serif";
+      ctx.fillText(track.name, 16, y + 28);
+      ctx.fillStyle = "#a99b89";
+      ctx.font = "11px Segoe UI, Arial, sans-serif";
+      ctx.fillText(`${countEvents(track.id)} klipów`, 16, y + 47);
+      ctx.strokeStyle = "#ffffff17";
+      ctx.beginPath();
+      ctx.moveTo(0, y + h + 0.5);
+      ctx.lineTo(sidebarW + timelineW, y + h + 0.5);
+      ctx.stroke();
+      y += h;
+    });
+  }
+
+  function drawExportGrid(ctx, frame) {
+    const { sidebarW, rulerH, timelineH } = frame;
+    const minor = pxPerYear >= 7 ? 5 : 10;
+    for (let year = minYear; year <= maxYear; year += minor) {
+      const major = year % 20 === 0;
+      const x = sidebarW + exportX(year);
+      ctx.strokeStyle = major ? "#ffffff18" : "#ffffff0c";
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, rulerH);
+      ctx.lineTo(x + 0.5, rulerH + timelineH);
+      ctx.stroke();
+    }
+  }
+
+  function drawExportPlayhead(ctx, frame) {
+    const { sidebarW, rulerH, timelineH } = frame;
+    const x = sidebarW + exportX(NOW);
+    ctx.strokeStyle = "#d45f3e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, rulerH);
+    ctx.lineTo(x, rulerH + timelineH);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "#d45f3e";
+    ctx.fillRect(x + 5, rulerH + 8, 42, 18);
+    ctx.fillStyle = "#140604";
+    ctx.font = "700 10px Consolas, monospace";
+    ctx.fillText("TERAZ", x + 10, rulerH + 21);
+  }
+
+  function drawExportEraChips(ctx, frame) {
+    const { sidebarW, rulerH } = frame;
+    state.events
+      .filter((event) => event.layer === "era" && !event.point)
+      .sort((a, b) => eventLane(a) - eventLane(b) || a.start - b.start)
+      .forEach((event) => {
+        const color = clipColor(event);
+        const x = sidebarW + exportX(event.start) + 8;
+        const y = rulerH + ERA_CHIP_TOP + eventLane(event) * ERA_CHIP_PITCH;
+        const w = Math.max(96, (event.end - event.start) * pxPerYear - 16);
+        drawRoundRect(ctx, x, y, w, 22, 4, "#0b0b0dd8", hexToRgba(color.border, 0.55));
+        ctx.fillStyle = "#e6aa4c";
+        ctx.font = "700 10px Consolas, monospace";
+        clipText(ctx, event.title, x + 9, y + 15, w - 18);
+      });
+  }
+
+  function drawExportClips(ctx, frame) {
+    const { sidebarW, rulerH } = frame;
+    state.tracks.forEach((track, trackIndex) => {
+      const trackTop = state.tracks.slice(0, trackIndex).reduce((sum, item) => sum + trackHeight(item.id), 0);
+      state.events
+        .filter((event) => event.trackId === track.id && event.layer !== "era" && !event.point)
+        .sort((a, b) => eventLane(a) - eventLane(b) || a.start - b.start)
+        .forEach((event) => {
+          const color = clipColor(event);
+          const x = sidebarW + exportX(event.start);
+          const y = rulerH + trackTop + (event._top || EVENT_LANE_TOP);
+          const w = Math.max(18, (event.end - event.start) * pxPerYear);
+          const h = event._clipHeight || 48;
+          drawRoundRect(ctx, x, y, w, h, 6, color.bg, "#000000aa");
+          ctx.fillStyle = color.border;
+          ctx.fillRect(x, y, 4, h);
+          ctx.fillStyle = "#e7dcc9";
+          ctx.font = "700 12px Segoe UI, Arial, sans-serif";
+          wrapCanvasText(ctx, event.title, x + 10, y + 18, w - 20, 14, Math.max(1, Math.floor((h - 22) / 14)));
+          ctx.fillStyle = "#a99b89";
+          ctx.font = "10px Consolas, monospace";
+          clipText(ctx, formatSpan(event), x + 10, y + h - 8, w - 20);
+        });
+    });
+  }
+
+  function exportX(year) {
+    return (year - minYear) * pxPerYear;
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r, fill, stroke) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+  }
+
+  function clipText(ctx, text, x, y, maxWidth) {
+    let value = String(text || "");
+    while (value.length && ctx.measureText(value).width > maxWidth) value = `${value.slice(0, -2)}…`;
+    ctx.fillText(value, x, y);
+  }
+
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+    const words = String(text || "").split(/\s+/);
+    let line = "";
+    let lines = 0;
+    words.forEach((word) => {
+      if (lines >= maxLines) return;
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines += 1;
+        clipText(ctx, lines === maxLines ? `${line}…` : line, x, y, maxWidth);
+        y += lineHeight;
+        line = word;
+      } else {
+        line = test;
+      }
+    });
+    if (line && lines < maxLines) clipText(ctx, line, x, y, maxWidth);
+  }
+
+  function hexToRgba(color, alpha) {
+    const match = String(color || "").match(/^#([0-9a-f]{6})$/i);
+    if (!match) return `rgba(201,178,122,${alpha})`;
+    const int = Number.parseInt(match[1], 16);
+    const r = (int >> 16) & 255;
+    const g = (int >> 8) & 255;
+    const b = int & 255;
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function exportMarkdown() {
+    const lines = [
+      "# Oś czasu CyberCity Wars — eksport z edytora DAW",
+      "",
+      `Eksport: ${new Date().toLocaleString("pl-PL")}`,
+      "",
+      ...state.tracks.flatMap((track) => {
+        const items = state.events
+          .filter((event) => event.trackId === track.id)
+          .sort((a, b) => a.start - b.start || a.end - b.end)
+          .map((event) => toMarkdownEvent(event, track));
+        return items.length ? [`## ${track.name}`, "", ...items, ""] : [];
+      })
+    ];
+    download(`os_czasu_eksport_${dateStamp()}.md`, lines.join("\n"), "text/markdown");
+  }
+
+  function toMarkdownEvent(event, track) {
+    const arenas = (event.arenas?.length ? event.arenas : [track.name])
+      .map((arena) => `\`[${arena}]\``).join(" / ");
+    const status = statusToMd(event.status);
+    const text = event.description ? ` — ${event.description}` : "";
+    return `- **${formatDateLabel(event)}** · ${arenas} **${event.title}**${text} ${status}`.trim();
+  }
+
+  function statusToMd(status) {
+    const key = normalizeStatus(status);
+    return `\`[kolor:${STATUS[key].label}]\``;
+  }
+
+  function formatDateLabel(event) {
+    if (event.point) return `pp ${event.start}`;
+    return `pp ${event.start}–${event.end}${event.openEnded ? " → trwa" : ""}`;
+  }
+
+  function saveAndRender(showToast = true) {
+    render();
+    if (showToast) toast("Zmieniono - kliknij zapisz");
+  }
+
+  function countEvents(trackId) {
+    return state.events.filter((event) => event.trackId === trackId && event.layer !== "era").length;
+  }
+
+  function visibleEvents() {
+    return state.events;
+  }
+
+  function isFiltered(event) {
+    return false;
+  }
+
+  function eventSources(event) {
+    return eventSourceList(event);
+  }
+
+  function eventSourceList(event) {
+    return String(event.source || "WIP")
+      .split(",")
+      .map((source) => source.trim())
+      .filter(Boolean);
+  }
+
+  function eventTags(event) {
+    return uniqueTags(event.tags || []);
+  }
+
+  function tagColor(tag) {
+    return TAG_COLORS[tag] || TAG_COLORS[tag?.toUpperCase?.()] || stringColor(tag || "");
+  }
+
+  function stringColor(text) {
+    const palette = Object.values(TAG_COLORS);
+    let hash = 0;
+    for (const char of String(text)) hash = ((hash << 5) - hash + char.charCodeAt(0)) | 0;
+    return palette[Math.abs(hash) % palette.length] || "#a99b89";
+  }
+
+  function tagSort(a, b) {
+    const order = ["F", "K", "P", "D", "AUTO", "DEC", "WIP"];
+    const ai = order.indexOf(a);
+    const bi = order.indexOf(b);
+    if (ai !== -1 || bi !== -1) return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+    return a.localeCompare(b, "pl");
+  }
+
+  function tagClass(event) {
+    if (!activeTag) return "";
+    return eventTags(event).includes(activeTag) ? "is-tag-highlight" : "is-tag-dimmed";
+  }
+
+  function clipColor(event) {
+    return STATUS[normalizeStatus(event.status)] || STATUS.green;
+  }
+
+  function formatTagBadges(event) {
+    return eventTags(event)
+      .slice(0, 3)
+      .map((tag) => `<span class="clip-tag" style="background:${tagColor(tag)}">${escapeHtml(tag)}</span>`)
+      .join("");
+  }
+
+  function getEvent(id) {
+    return state.events.find((event) => event.id === id);
+  }
+
+  function trackNameById(id) {
+    return state.tracks.find((track) => track.id === id)?.name || "ŚCIEŻKA";
+  }
+
+  function toX(year) {
+    return (year - minYear) * pxPerYear;
+  }
+
+  function fromClientX(clientX) {
+    const rect = dom.arrange.getBoundingClientRect();
+    return minYear + (clientX - rect.left) / pxPerYear;
+  }
+
+  function arrangePoint(clientX, clientY) {
+    const rect = dom.arrange.getBoundingClientRect();
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  }
+
+  function updateSelectionBox(clientX, clientY) {
+    if (!interaction?.box) return;
+    const start = arrangePoint(interaction.startClientX, interaction.startClientY);
+    const current = arrangePoint(clientX, clientY);
+    const left = Math.min(start.x, current.x);
+    const top = Math.min(start.y, current.y);
+    const width = Math.abs(current.x - start.x);
+    const height = Math.abs(current.y - start.y);
+    interaction.box.style.left = `${left}px`;
+    interaction.box.style.top = `${top}px`;
+    interaction.box.style.width = `${width}px`;
+    interaction.box.style.height = `${height}px`;
+  }
+
+  function idsInMarquee(clientX, clientY) {
+    const left = Math.min(interaction.startClientX, clientX);
+    const right = Math.max(interaction.startClientX, clientX);
+    const top = Math.min(interaction.startClientY, clientY);
+    const bottom = Math.max(interaction.startClientY, clientY);
+    return $$(".clip:not(.is-filtered), .era-chip:not(.is-filtered), .embedded-point:not(.is-filtered), .orphan-point:not(.is-filtered)", dom.arrange)
+      .filter((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.right >= left && rect.left <= right && rect.bottom >= top && rect.top <= bottom;
+      })
+      .map((node) => node.dataset.eventId)
+      .filter(Boolean);
+  }
+
+  function snapYear(year) {
+    const step = Number(dom.snap.value);
+    return Math.round(year / step) * step;
+  }
+
+  function snapDelta(delta) {
+    const step = Number(dom.snap.value);
+    return Math.round(delta / step) * step;
+  }
+
+  function rowHeight() {
+    return Number(getComputedStyle(dom.root).getPropertyValue("--row-h").replace("px", "")) || 82;
+  }
+
+  function eventLane(event) {
+    return Math.max(0, Math.floor(Number(event?.lane) || 0));
+  }
+
+  function trackHeight(trackId) {
+    return trackHeights.get(trackId) || rowHeight();
+  }
+
+  function trackTopByIndex(index) {
+    return state.tracks.slice(0, Math.max(0, index)).reduce((sum, track) => sum + trackHeight(track.id), 0);
+  }
+
+  function eraTimelineHeight() {
+    return Math.max(rowHeight(), state.tracks.reduce((sum, track) => sum + trackHeight(track.id), 0));
+  }
+
+  function nextEraForTrack(event) {
+    return state.events
+      .filter((candidate) => candidate.layer === "era" && !candidate.point)
+      .filter((candidate) => candidate.id !== event.id)
+      .filter((candidate) => candidate.start > event.start)
+      .sort((a, b) => a.start - b.start)[0] || null;
+  }
+
+  function eraGradientStops(event) {
+    const duration = Math.max(1, event.end - event.start);
+    const nextEra = nextEraForTrack(event);
+    const nextRatio = nextEra ? ((nextEra.start - event.start) / duration) * 100 : 92;
+    const soft = clamp(nextRatio - 18, 45, 82);
+    const start = clamp(nextRatio, 62, 94);
+    return { soft: `${soft.toFixed(1)}%`, start: `${start.toFixed(1)}%` };
+  }
+
+  function hexAlpha(color, alpha) {
+    return /^#[0-9a-f]{6}$/i.test(color || "") ? `${color}${alpha}` : color;
+  }
+
+  function trackIndexFromY(clientY) {
+    const rect = dom.arrange.getBoundingClientRect();
+    const y = clientY - rect.top;
+    let acc = 0;
+    for (let i = 0; i < state.tracks.length; i += 1) {
+      acc += trackHeight(state.tracks[i].id);
+      if (y < acc) return i;
+    }
+    return state.tracks.length - 1;
+  }
+
+  function laneIndexFromY(trackId, clientY) {
+    const rect = dom.arrange.getBoundingClientRect();
+    const trackIndex = state.tracks.findIndex((track) => track.id === trackId);
+    const trackTop = trackTopByIndex(trackIndex);
+    const y = clientY - rect.top - trackTop;
+    const layout = trackLaneLayouts.get(trackId);
+    if (!layout?.tops?.length) return 0;
+    for (let lane = 0; lane < layout.tops.length; lane += 1) {
+      const top = layout.tops[lane];
+      const height = layout.heights[lane] || 48;
+      if (y < top + height + 14) return lane;
+    }
+    return layout.tops.length;
+  }
+
+  function laneTopForTrack(trackId, lane) {
+    const layout = trackLaneLayouts.get(trackId);
+    if (layout?.tops?.[lane] != null) return layout.tops[lane];
+    if (layout?.tops?.length) {
+      const last = layout.tops.length - 1;
+      return layout.tops[last] + (layout.heights[last] || 48) + 14 + Math.max(0, lane - last - 1) * EVENT_LANE_FALLBACK_STEP;
+    }
+    return EVENT_LANE_TOP + Math.max(0, lane) * EVENT_LANE_FALLBACK_STEP;
+  }
+
+  function eraLaneFromY(clientY) {
+    const rect = dom.arrange.getBoundingClientRect();
+    const y = clientY - rect.top;
+    return Math.max(0, Math.floor((y - ERA_CHIP_TOP + ERA_CHIP_PITCH / 2) / ERA_CHIP_PITCH));
+  }
+
+  function formatSpan(event) {
+    const pp = event.point ? `${event.start} p.p.` : `${event.start}–${event.end} p.p.`;
+    if (!showGregorian) return pp;
+    const greg = event.point
+      ? `${gregorianYear(event.start)} n.e.`
+      : `${gregorianYear(event.start)}–${gregorianYear(event.end)} n.e.`;
+    return `${pp} / ${greg}`;
+  }
+
+  function gregorianYear(ppYear) {
+    return calendarZeroYear() + Number(ppYear);
+  }
+
+  function renderMeters() {
+    const visible = visibleEvents().length;
+    const checkpointText = checkpointMeta?.savedAt
+      ? ` · zapis ${new Date(checkpointMeta.savedAt).toLocaleString("pl-PL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+      : " · brak zapisu ręcznego";
+    dom.sourceStatus.textContent = `seed: ${state.sourceName || "Markdown"}`;
+    dom.meterLeft.textContent = `${visible}/${state.events.length} klipów · ${state.tracks.length} ścieżki · snap ${dom.snap.value} p.p.${checkpointText}`;
+    dom.meterRight.textContent = selectedIds.size > 1
+      ? `zaznaczone: ${selectedIds.size}`
+      : (selectedId ? `zaznaczony: ${getEvent(selectedId)?.title || "brak"}` : "brak zaznaczenia");
+  }
+
+  function markDropTarget(trackId) {
+    clearDropTargets();
+    $(`[data-track-id="${cssEscape(trackId)}"].lane`)?.classList.add("is-drop");
+    $(`[data-track-id="${cssEscape(trackId)}"].track-head`)?.classList.add("is-drop");
+  }
+
+  function clearDropTargets() {
+    $$(".is-drop").forEach((node) => node.classList.remove("is-drop"));
+  }
+
+  function scrollToEvent(eventId) {
+    const event = getEvent(eventId);
+    if (!event) return;
+    if (event.layer === "era") {
+      dom.rowsScroll.scrollLeft = Math.max(0, toX(event.start) - 160);
+      dom.rowsScroll.scrollTop = 0;
+      return;
+    }
+    const idx = state.tracks.findIndex((track) => track.id === event.trackId);
+    dom.rowsScroll.scrollLeft = Math.max(0, toX(event.start) - 160);
+    const y = state.tracks.slice(0, Math.max(0, idx)).reduce((sum, track) => sum + trackHeight(track.id), 0);
+    const targetTop = y - Math.max(40, (dom.rowsScroll.clientHeight - trackHeight(event.trackId)) / 2);
+    dom.rowsScroll.scrollTop = Math.max(0, targetTop);
+  }
+
+  function randomTrackColor() {
+    const palette = ["#d45f3e", "#e6aa4c", "#70b783", "#63aac0", "#9a7fb0", "#c9b27a"];
+    return palette[state.tracks.length % palette.length];
+  }
+
+  function download(filename, content, type) {
+    const blob = new Blob([content], { type: `${type};charset=utf-8` });
+    downloadBlob(filename, blob);
+  }
+
+  function downloadBlob(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast(`Pobrano ${filename}`);
+  }
+
+  function dateStamp() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function toast(message) {
+    dom.toast.textContent = message;
+    dom.toast.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => dom.toast.classList.remove("show"), 1600);
+  }
+
+  function confirmDelete(label) {
+    return new Promise((resolve) => {
+      $(".confirm-backdrop")?.remove();
+      const backdrop = document.createElement("div");
+      backdrop.className = "confirm-backdrop";
+      backdrop.innerHTML = `
+        <div class="confirm-box" role="dialog" aria-modal="true" aria-label="Potwierdzenie usunięcia">
+          <p>usunąć ${escapeHtml(label)}?</p>
+          <div class="confirm-actions">
+            <button type="button" data-confirm="no">NIE</button>
+            <button type="button" class="danger" data-confirm="yes">TAK</button>
+          </div>
+        </div>
+      `;
+
+      const onKeydown = (ev) => {
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          finish(false);
+        }
+      };
+
+      const finish = (value) => {
+        document.removeEventListener("keydown", onKeydown);
+        backdrop.remove();
+        resolve(value);
+      };
+
+      backdrop.addEventListener("click", (ev) => {
+        if (ev.target === backdrop) finish(false);
+      });
+      $("[data-confirm='yes']", backdrop).addEventListener("click", () => finish(true));
+      $("[data-confirm='no']", backdrop).addEventListener("click", () => finish(false));
+      document.addEventListener("keydown", onKeydown);
+      document.body.appendChild(backdrop);
+      $("[data-confirm='no']", backdrop).focus();
+    });
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function escapeAttr(value) {
+    return escapeHtml(value).replace(/'/g, "&#39;");
+  }
+
+  function cssEscape(value) {
+    if (window.CSS?.escape) return CSS.escape(value);
+    return String(value).replace(/["\\]/g, "\\$&");
+  }
+})();
+</script>
+</body>
+</html>
