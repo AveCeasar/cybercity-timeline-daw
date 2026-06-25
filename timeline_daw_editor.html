@@ -217,6 +217,8 @@
   .color-chip[aria-pressed="true"] {
     outline: 2px solid var(--accent-2);
     outline-offset: 2px;
+    background: var(--chip-color);
+    border-color: #0008;
   }
 
   .ghost { color: var(--muted); }
@@ -323,14 +325,20 @@
     border-bottom: 1px solid var(--line);
     padding: 9px 10px;
     display: grid;
-    grid-template-columns: 4px minmax(0, 1fr) 26px;
-    align-items: center;
+    grid-template-columns: 4px minmax(0, 1fr);
+    align-items: start;
     gap: 9px;
   }
 
   .track-head.is-drop { background: #2d201b; }
+  .track-head.is-collapsed { background: #121116; }
   .track-color { width: 4px; align-self: stretch; border-radius: 3px; }
-  .track-meta { min-width: 0; }
+  .track-meta {
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+    align-content: start;
+  }
   .track-name {
     width: 100%;
     border: 0;
@@ -350,12 +358,21 @@
     text-overflow: ellipsis;
   }
 
+  .track-actions {
+    display: flex;
+    gap: 3px;
+    margin-top: 2px;
+  }
+
+  .track-action,
   .track-del {
     width: 26px;
     height: 26px;
     min-height: 26px;
     padding: 0;
     color: var(--muted);
+    font-family: var(--mono);
+    line-height: 1;
   }
 
   .arrange {
@@ -482,6 +499,31 @@
     border-radius: 3px;
   }
 
+  .scan-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #f5d979;
+    box-shadow: 0 0 0 1px #120604, 0 0 18px #f5d979aa;
+    cursor: ew-resize;
+    z-index: 22;
+  }
+
+  .scan-line::before {
+    content: "SKAN";
+    position: absolute;
+    top: 31px;
+    left: 5px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .08em;
+    color: #140604;
+    background: #f5d979;
+    padding: 3px 5px;
+    border-radius: 3px;
+  }
+
   .clip {
     position: absolute;
     top: 15px;
@@ -523,7 +565,11 @@
     box-shadow: 0 0 0 2px var(--accent-2), 0 10px 26px #000b;
   }
 
-  .clip.is-filtered {
+  .clip.is-filtered,
+  .era-band.is-filtered,
+  .era-chip.is-filtered,
+  .embedded-point.is-filtered,
+  .orphan-point.is-filtered {
     opacity: .12;
     filter: grayscale(.7);
     pointer-events: none;
@@ -907,6 +953,62 @@
     font-size: 11px;
   }
 
+  .scan-list {
+    display: grid;
+    gap: 8px;
+  }
+
+  .scan-hit {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 9px;
+    align-items: start;
+    width: 100%;
+    min-height: 58px;
+    padding: 9px;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    background: #17141b;
+    color: var(--ink);
+    text-align: left;
+  }
+
+  .scan-hit.selected {
+    border-color: var(--accent-2);
+    box-shadow: 0 0 0 1px var(--accent-2);
+  }
+
+  .scan-index {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #f5d979;
+    color: #140604;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .scan-main {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  .scan-main strong {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .scan-main span {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.35;
+  }
+
   .split {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1032,7 +1134,7 @@
 
     <div class="tool-group tight toolbar-essential" role="group" aria-label="Tryb pracy">
       <button class="tool" id="toolSelect" type="button" aria-pressed="true" title="Zaznacz / przesuń">↖</button>
-      <button class="tool" id="toolPoint" type="button" aria-pressed="false" title="Dodaj punkt">◆</button>
+      <button class="tool" id="toggleScanner" type="button" aria-pressed="false" title="Skanuj pionową linią">|</button>
       <button class="tool" id="toolRange" type="button" aria-pressed="false" title="Dodaj zakres">▰</button>
     </div>
 
@@ -1061,21 +1163,25 @@
     <button id="toggleToolbar" class="toolbar-toggle" type="button" aria-expanded="true">zwiń</button>
 
     <div class="tool-group toolbar-extra tag-tools">
+      <span class="status">filtry</span>
+      <span class="status">kolory</span>
+      <span id="statusFilters" class="tool-group filters"></span>
       <span class="status">tagi</span>
       <span id="sourceFilters" class="tool-group filters"></span>
-      <span class="status">kolor</span>
-      <span id="statusFilters" class="tool-group filters"></span>
     </div>
 
     <div class="tool-group toolbar-extra file-tools">
       <button id="manualSave" class="primary" type="button">zapisz</button>
       <button id="manualLoad" type="button">wczytaj zapis</button>
-      <button id="importBtn" type="button">import MD</button>
+      <label class="field-inline" for="repoJsonSelect">JSON z repo
+        <select id="repoJsonSelect" aria-label="JSON z repo"></select>
+      </label>
+      <button id="loadRepoJson" type="button">otwórz</button>
+      <button id="importBtn" type="button">import MD/JSON</button>
       <button id="exportPng" class="primary" type="button">zrzut PNG</button>
       <button id="exportMd" class="primary" type="button">eksport MD</button>
       <button id="exportJson" type="button">JSON</button>
-      <button id="resetSeed" type="button">reset</button>
-      <input id="mdFile" type="file" accept=".md,.markdown,text/markdown,text/plain">
+      <input id="mdFile" type="file" accept=".md,.markdown,.json,text/markdown,text/plain,application/json">
     </div>
   </header>
 
@@ -1206,37 +1312,54 @@ Mutanci (Wyrzutki z pierwszych fal), labomuty/Labosi, bio-transi i cyborgi pojaw
 Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Ziemia / Układ / Miasto / Ulica) zamiast wg A/B, albo dorzucenie krótszych zakresów (kilkuletnich, jak 3-letni Strajk Oddechu czy wojna Ursa–Aeria) — powiedz, przerobię.
 </template>
 
+<script src="timeline-data-library.js"></script>
 <script id="seed-state" type="application/json">
 {
-  "version": 7,
-  "sourceName": "timeline-daw-2026-06-15.json",
+  "version": 8,
+  "sourceName": "timeline-daw-2026-06-25.json",
   "tracks": [
     {
       "id": "track-ziemia",
-      "name": "ZIEMIA",
-      "color": "#70b783"
+      "name": "REŻIM",
+      "color": "#70b783",
+      "collapsed": false
     },
     {
       "id": "track-kosmos",
-      "name": "KOSMOS",
-      "color": "#6f9fb8"
-    },
-    {
-      "id": "track-mars",
-      "name": "MARS",
-      "color": "#d45f3e"
+      "name": "PRZEMYSŁ I HANDEL",
+      "color": "#6f9fb8",
+      "collapsed": false
     },
     {
       "id": "track-abyrhh-mqex7ks5",
       "name": "TECHNOLOGIE",
-      "color": "#63aac0"
+      "color": "#63aac0",
+      "collapsed": false
+    },
+    {
+      "id": "track-z3umx2-mqqaht2l",
+      "name": "BIOLOGIA",
+      "color": "#c9b27a",
+      "collapsed": false
+    },
+    {
+      "id": "track-cku11c-mqte23d1",
+      "name": "OSIEDLA",
+      "color": "#ff4fa3",
+      "collapsed": false
+    },
+    {
+      "id": "track-1bsw9p-mqqaf0hz",
+      "name": "KONFLIKT",
+      "color": "#9a7fb0",
+      "collapsed": false
     }
   ],
   "events": [
     {
       "id": "proc-a0",
-      "title": "Wyjałowienie Ziemi",
-      "description": "Powolne wyjaławianie powietrza i gleby, a właściwie sterowany kryzys: elity nie tyle ratują planetę, co „oczyszczają\" ją dla wybranych. mówi wprost o „stu latach\", o dekadach kryzysu klimatycznego i „punkcie bez powrotu\", datuje kampanię na [2030]. To długie tło, nie wydarzenie.",
+      "title": "Kryzys na Ziemi",
+      "description": "",
       "start": -105,
       "end": 0,
       "point": false,
@@ -1251,19 +1374,20 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "source": "D,K,P,F",
       "status": "red",
       "tags": [],
-      "phase": "A. EPOKI — następujące po sobie ramy czasowe",
-      "line": 18
+      "phase": "",
+      "line": 18,
+      "parentId": null
     },
     {
       "id": "proc-a2",
       "title": "Eksodus",
       "description": "Pierwsze lądowania, drążenie Metroglobu/Landing City, uruchomienie fabrykatora PERPETUA/Krosno, pierwsze odraczanie ludzi do krio-sejfów, początek podziału klasowego (Karta Kopuł). Optymizm i rozmach — fundament, na którym wszystko później gnije.",
       "start": 0,
-      "end": 60,
+      "end": 40,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp 0–60",
-      "trackId": "track-mars",
+      "dateLabel": "pp 0–40",
+      "trackId": "track-ziemia",
       "lane": 0,
       "layer": "era",
       "arenas": [
@@ -1273,33 +1397,33 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "status": "violet",
       "tags": [],
       "phase": "A. EPOKI — następujące po sobie ramy czasowe",
-      "line": 24
+      "line": 24,
+      "parentId": null
     },
     {
       "id": "proc-a3",
-      "title": "Kontrola Ziemi nad Marsem",
-      "description": "ZooG scala kartel powietrzny i staje się faktycznym rządem (Dyrektoriat); powietrze, woda i ciśnienie stają się walutą; dług Exodusu zostaje prawnie uznany za dziedziczny; pierwsze wielkie strajki rodzą gildie (Myto, Czarny Fracht). Tu krzepnie cały aparat ucisku.",
-      "start": 60,
+      "title": "Nowy Reżim",
+      "description": "",
+      "start": 40,
       "end": 120,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp 60–120",
-      "trackId": "track-mars",
+      "dateLabel": "pp 40–120",
+      "trackId": "track-ziemia",
       "lane": 0,
       "layer": "era",
-      "arenas": [
-        "MARS"
-      ],
+      "arenas": [],
       "source": "D,K,P",
-      "status": "lime",
+      "status": "green",
       "tags": [],
       "phase": "",
-      "line": 27
+      "line": 27,
+      "parentId": null
     },
     {
       "id": "proc-a4",
-      "title": "Opuszczenie przez Ziemię",
-      "description": "Transporty z Ziemi rzedną, potem ustają; ostatnia weryfikowalna dyrektywa, po której Dyrektoriat pisze własne; iluzja normalności podtrzymywana siłą, bo prawda oznaczałaby upadek systemu. „dwa pokolenia wystarczyły, by Ziemia odpuściła\". Kolonia traci ciągłość historii.",
+      "title": "Odcięcie Pępowiny",
+      "description": "",
       "start": 120,
       "end": 230,
       "point": false,
@@ -1314,19 +1438,20 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "source": "D,K,P,F",
       "status": "green",
       "tags": [],
-      "phase": "A. EPOKI — następujące po sobie ramy czasowe",
-      "line": 30
+      "phase": "",
+      "line": 30,
+      "parentId": null
     },
     {
       "id": "proc-a5",
       "title": "Rozpad",
-      "description": "Fabrykator degraduje się i przestaje słuchać — zaczyna „przetkiwać\" miasto według nieczytelnej logiki (Tkalnia); migracja z rdzenia na peryferia; Dyrektoriat wydrążony do roli „dłoni na zaworze\"; budzą się pierwsi zamrożeni świadkowie. Jak dokładnie kulminuje kryzys — to punkt sporny (patrz proces B8).",
+      "description": "",
       "start": 230,
       "end": 320,
       "point": false,
       "openEnded": false,
       "dateLabel": "pp 230–320",
-      "trackId": "track-mars",
+      "trackId": "track-ziemia",
       "lane": 0,
       "layer": "era",
       "arenas": [
@@ -1335,341 +1460,131 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "source": "D,P",
       "status": "red",
       "tags": [],
-      "phase": "A. EPOKI — następujące po sobie ramy czasowe",
-      "line": 33
+      "phase": "",
+      "line": 33,
+      "parentId": null
     },
     {
       "id": "proc-a6",
       "title": "Stan Obecny",
-      "description": "Równowaga grozy: małe ekipy infiltrują oszalałą lokację po technologię i dane, frakcje toczą lokalne walki o planetarnej stawce. Mars to nie ruina, lecz rynek. ujmuje to jako „rozdroże\" [2215]. > Uwaga: wewnętrzne „teraz\" Dead Air to ~400 p.p.; w pliku osi przyjąłem roboczo ~320 (moment budzenia świadków jako zdarzenie zapalne). Belka A6 obejmuje cały ten przedział.",
+      "description": "",
       "start": 320,
       "end": 400,
       "point": false,
       "openEnded": false,
       "dateLabel": "pp 320–400",
-      "trackId": "track-mars",
+      "trackId": "track-ziemia",
       "lane": 0,
       "layer": "era",
-      "arenas": [
-        "MARS"
-      ],
+      "arenas": [],
       "source": "D,K,P,F",
       "status": "green",
       "tags": [],
-      "phase": "A. EPOKI — następujące po sobie ramy czasowe",
-      "line": 38
+      "phase": "",
+      "line": 38,
+      "parentId": null
     },
     {
       "id": "proc-b1",
-      "title": "Odbudowa Ziemi",
-      "description": "Równolegle do cierpienia Marsa Ziemia zieleni się i czyści — ale tylko dla wąskiej elity, na koszt przeniesionej produkcji i wywiezionych mas. odbudowa „w ciągu dwóch pokoleń\". To proces-lustro całej historii: im gorzej na dole, tym lepiej na górze.",
-      "start": 60,
+      "title": "Odbudowa Klimatu",
+      "description": "",
+      "start": 40,
       "end": 140,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp 60–140",
-      "trackId": "track-ziemia",
+      "dateLabel": "pp 40–140",
+      "trackId": "track-z3umx2-mqqaht2l",
       "lane": 0,
       "layer": "clip",
       "arenas": [
         "ZIEMIA"
       ],
       "source": "D,K,P,F",
-      "status": "green",
+      "status": "blue",
       "tags": [],
-      "phase": "B. PROCESY DŁUGIEGO TRWANIA — przecinające epoki",
+      "phase": "",
       "line": 47,
       "_clipHeight": 48,
       "_slot": 0,
-      "_top": 50
-    },
-    {
-      "id": "proc-b2",
-      "title": "Dług Exodusu narasta",
-      "description": "Dług zaprojektowany tak, by nie dało się go spłacić; przechodzi na dzieci i wnuki, a śpiący w sejfach są jego żywym zabezpieczeniem. „Dług rósł szybciej niż wydobycie\" . Z aktu jednostkowego staje się fundamentem porządku społecznego.",
-      "start": 25,
-      "end": 400,
-      "point": false,
-      "openEnded": true,
-      "dateLabel": "pp 25–400 → trwa",
-      "trackId": "track-mars",
-      "lane": 0,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "D,K,P",
-      "status": "amber",
-      "tags": [],
-      "phase": "",
-      "line": 50,
-      "_clipHeight": 48,
-      "_slot": 0,
-      "_top": 50
-    },
-    {
-      "id": "proc-b3",
-      "title": "Budowa miast na Marsie",
-      "description": "Metroglob/CyberCity nie rośnie organicznie — jest drążony i nadbudowywany warstwami, chaotycznie i bez planu (stąd całe opuszczone dzielnice). Z organu podtrzymania życia robi się czterowarstwowa maszyna klasowa (kopuły / przemysł / bloki / podbrzusze).",
-      "start": 0,
-      "end": 150,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp 0–150",
-      "trackId": "track-mars",
-      "lane": 2,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "D,K",
-      "status": "teal",
-      "tags": [],
-      "phase": "",
-      "line": 53,
-      "_clipHeight": 48,
-      "_slot": 2,
-      "_top": 174
-    },
-    {
-      "id": "proc-b4",
-      "title": "Reżim „tlen = klasa\"",
-      "description": "Powietrze, woda, ciśnienie i przydział energii zamieniają się w trwały system klasowy: profil ciśnieniowy decyduje, gdzie wolno ci żyć, a niepłacenie to nie kara, lecz „przesunięcie na koniec kolejki\". Z czasem dochodzi warstwa nadzoru (biometria, drony, boomery, predykcja). Władza ma kształt zaworu.",
-      "start": 110,
-      "end": 400,
-      "point": false,
-      "openEnded": true,
-      "dateLabel": "pp 110–400 → trwa",
-      "trackId": "track-mars",
-      "lane": 1,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "D,K,P",
-      "status": "amber",
-      "tags": [],
-      "phase": "",
-      "line": 56,
-      "_clipHeight": 48,
-      "_slot": 1,
-      "_top": 112
+      "_top": 50,
+      "parentId": null
     },
     {
       "id": "proc-b5",
       "title": "Rozprzestrzenianie Mułu / Mułowe Płuco",
       "description": "Tani, niedofiltrowany wyrób dla dolnych sektorów niesie elektrostatyczny pył (Muł), który latami „topi ludzi na stojąco\". Powolna, nieuleczalna choroba klasowa — proces zdrowotny rozłożony na pokolenia.",
-      "start": 94,
-      "end": 400,
+      "start": 93,
+      "end": 399,
       "point": false,
       "openEnded": true,
-      "dateLabel": "pp 94–400 → trwa",
-      "trackId": "track-mars",
-      "lane": 9,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "D",
-      "status": "green",
-      "tags": [],
-      "phase": "",
-      "line": 59,
-      "_clipHeight": 48,
-      "_slot": 9,
-      "_top": 622
-    },
-    {
-      "id": "proc-b7",
-      "title": "Nowe sekty religijne",
-      "description": "",
-      "start": 350,
-      "end": 400,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp 350–400",
-      "trackId": "track-mars",
-      "lane": 4,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "D",
-      "status": "green",
-      "tags": [],
-      "phase": "B. PROCESY DŁUGIEGO TRWANIA — przecinające epoki",
-      "line": 65,
-      "_clipHeight": 48,
-      "_slot": 4,
-      "_top": 298
-    },
-    {
-      "id": "proc-b8",
-      "title": "Walka o zasoby",
-      "description": "Zaniedbania, sabotaż, zapomniane hasła i niezgłaszane awarie kumulują się, aż fabrykator wyrywa się spod nadzoru. To, jak kryzys kulminuje, dzieli źródła: nuklearna wojna Ursa–Aeria · katastrofa ekologiczna · oszalałe AI Aurory zabija wszystkich · powolne uduszenie + Krosno .",
-      "start": 135,
-      "end": 300,
-      "point": false,
-      "openEnded": true,
-      "dateLabel": "pp 135–300 → trwa",
-      "trackId": "track-mars",
-      "lane": 6,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "D,P,F",
-      "status": "red",
-      "tags": [],
-      "phase": "",
-      "line": 68,
-      "_clipHeight": 48,
-      "_slot": 6,
-      "_top": 422
-    },
-    {
-      "id": "proc-b9",
-      "title": "Strajki i sabotaże",
-      "description": "",
-      "start": 55,
-      "end": 135,
-      "point": false,
-      "openEnded": true,
-      "dateLabel": "pp 55–135 → trwa",
-      "trackId": "track-mars",
-      "lane": 6,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "D,K,P,F",
-      "status": "red",
-      "tags": [],
-      "phase": "",
-      "line": 71,
-      "_clipHeight": 48,
-      "_slot": 6,
-      "_top": 422
-    },
-    {
-      "id": "proc-b10",
-      "title": "Stagnacja technologiczna",
-      "description": "Od szczytu produkcji i handlu (F: rozkwit [2150]) przez długą stagnację (K: [2120], [2180]) po powolne, oddolne odradzanie lokalnych technologii (K: [2200]). Gospodarka jako osobna belka, nie pojedynczy krach.",
-      "start": 105,
-      "end": 200,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp 105–200",
-      "trackId": "track-mars",
+      "dateLabel": "pp 93–399 → trwa",
+      "trackId": "track-z3umx2-mqqaht2l",
       "lane": 5,
       "layer": "clip",
       "arenas": [
         "MARS"
       ],
-      "source": "K,F",
-      "status": "violet",
+      "source": "D",
+      "status": "red",
       "tags": [],
-      "phase": "B. PROCESY DŁUGIEGO TRWANIA — przecinające epoki",
-      "line": 74,
+      "phase": "",
+      "line": 59,
       "_clipHeight": 48,
       "_slot": 5,
-      "_top": 360
+      "_top": 360,
+      "parentId": null
     },
     {
       "id": "proc-b11",
-      "title": "Próby terraformacji",
-      "description": "Kosztowne projekty atmosferyczne i kopułowe, oficjalnie przerwane z braku funduszy.",
+      "title": "Próba Terraformacji Marsa",
+      "description": "Kosztowny program, ostatecznie zawieszony. (?) - czy doszło do tego naprawdę, czy to tylko propaganda?",
       "start": 25,
-      "end": 50,
+      "end": 100,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp 25–50",
-      "trackId": "track-mars",
-      "lane": 7,
+      "dateLabel": "pp 25–100",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 4,
       "layer": "clip",
       "arenas": [
         "MARS"
       ],
       "source": "D,K,P",
-      "status": "green",
-      "tags": [],
-      "phase": "B. PROCESY DŁUGIEGO TRWANIA — przecinające epoki",
+      "status": "red",
+      "tags": [
+        "?"
+      ],
+      "phase": "",
       "line": 77,
-      "_clipHeight": 62,
-      "_slot": 7,
-      "_top": 484
-    },
-    {
-      "id": "proc-b12",
-      "title": "Rozwarstwianie się społeczeństwa postludzi",
-      "description": "",
-      "start": 90,
-      "end": 400,
-      "point": false,
-      "openEnded": true,
-      "dateLabel": "pp 90–400 → trwa",
-      "trackId": "track-mars",
-      "lane": 8,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "K,P,F",
-      "status": "green",
-      "tags": [],
-      "phase": "B. PROCESY DŁUGIEGO TRWANIA — przecinające epoki",
-      "line": 80,
       "_clipHeight": 48,
-      "_slot": 8,
-      "_top": 560
-    },
-    {
-      "id": "ev-e28egz-mqewikg7",
-      "title": "Budowa windy kosmicznej",
-      "description": "",
-      "start": -55,
-      "end": -20,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp -55–-20",
-      "trackId": "track-ziemia",
-      "lane": 1,
-      "layer": "clip",
-      "arenas": [
-        "ZIEMIA"
-      ],
-      "source": "WIP",
-      "status": "teal",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 62,
-      "_slot": 1,
-      "_top": 112
+      "_slot": 4,
+      "_top": 298,
+      "parentId": null
     },
     {
       "id": "ev-wiy9gp-mqewjrnr",
       "title": "Elity na Księżycu",
       "description": "",
       "start": -20,
-      "end": 40,
+      "end": 105,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp -20–40",
-      "trackId": "track-kosmos",
-      "lane": 0,
+      "dateLabel": "pp -20–105",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 2,
       "layer": "clip",
       "arenas": [
         "KOSMOS"
       ],
       "source": "WIP",
-      "status": "blue",
+      "status": "violet",
       "tags": [],
       "phase": "WŁASNE",
       "line": null,
       "_clipHeight": 48,
-      "_slot": 0,
-      "_top": 50
+      "_slot": 2,
+      "_top": 174,
+      "parentId": null
     },
     {
       "id": "ev-zbw4ea-mqewlpou",
@@ -1680,8 +1595,8 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "point": false,
       "openEnded": false,
       "dateLabel": "pp 105–400",
-      "trackId": "track-ziemia",
-      "lane": 1,
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 2,
       "layer": "clip",
       "arenas": [
         "ZIEMIA"
@@ -1692,66 +1607,119 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "phase": "WŁASNE",
       "line": null,
       "_clipHeight": 48,
-      "_slot": 1,
-      "_top": 112
+      "_slot": 2,
+      "_top": 174,
+      "parentId": null
     },
     {
       "id": "ev-tnolga-mqewmx1y",
-      "title": "Industrializacja pasa asteroid",
+      "title": "Budowa infrastruktury w Pasie",
       "description": "",
-      "start": -5,
+      "start": 39,
       "end": 135,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp -5–135",
-      "trackId": "track-kosmos",
-      "lane": 1,
+      "dateLabel": "pp 39–135",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 6,
       "layer": "clip",
       "arenas": [
         "KOSMOS"
-      ],
-      "source": "WIP",
-      "status": "teal",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 1,
-      "_top": 112
-    },
-    {
-      "id": "ev-f5wo4m-mqex80v1",
-      "title": "Ultralekkie materiały",
-      "description": "",
-      "start": -105,
-      "end": -65,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp -105–-65",
-      "trackId": "track-abyrhh-mqex7ks5",
-      "lane": 0,
-      "layer": "clip",
-      "arenas": [
-        "TECHNOLOGIE"
       ],
       "source": "WIP",
       "status": "violet",
       "tags": [],
       "phase": "WŁASNE",
       "line": null,
-      "_clipHeight": 62,
-      "_slot": 0,
-      "_top": 50
+      "_clipHeight": 48,
+      "_slot": 6,
+      "_top": 436,
+      "parentId": null
     },
     {
       "id": "ev-08714x-mqex8u0k",
       "title": "Ulepszanie DNA",
       "description": "",
       "start": -80,
-      "end": 25,
+      "end": 400,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp -80–25",
+      "dateLabel": "pp -80–400",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 1,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 1,
+      "_top": 112,
+      "parentId": null
+    },
+    {
+      "id": "ev-trfblc-mqex9r1o",
+      "title": "Hodowla klasy robotniczej",
+      "description": "Zarówno na Ziemi jak i na Marsie",
+      "start": -10,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -10–400",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 3,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 3,
+      "_top": 236,
+      "parentId": null
+    },
+    {
+      "id": "ev-190upk-mqexbm8r",
+      "title": "Wpinanie cech zwierzęcych",
+      "description": "",
+      "start": -40,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -40–400",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 2,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 2,
+      "_top": 174,
+      "parentId": null
+    },
+    {
+      "id": "ev-unrww8-mqf02fsr",
+      "title": "Robotyka",
+      "description": "Mars tylko wypożycza tę technologię",
+      "start": -140,
+      "end": -80,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -140–-80",
       "trackId": "track-abyrhh-mqex7ks5",
       "lane": 1,
       "layer": "clip",
@@ -1759,181 +1727,39 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
         "TECHNOLOGIE"
       ],
       "source": "WIP",
-      "status": "violet",
+      "status": "amber",
       "tags": [],
       "phase": "WŁASNE",
       "line": null,
       "_clipHeight": 48,
       "_slot": 1,
-      "_top": 126
-    },
-    {
-      "id": "ev-trfblc-mqex9r1o",
-      "title": "Wytwarzanie \"bobrów/kretów\"",
-      "description": "",
-      "start": -10,
-      "end": 80,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp -10–80",
-      "trackId": "track-abyrhh-mqex7ks5",
-      "lane": 2,
-      "layer": "clip",
-      "arenas": [
-        "TECHNOLOGIE"
-      ],
-      "source": "WIP",
-      "status": "violet",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 2,
-      "_top": 188
-    },
-    {
-      "id": "ev-190upk-mqexbm8r",
-      "title": "Wpinanie cech zwierzęcych",
-      "description": "",
-      "start": -40,
-      "end": 35,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp -40–35",
-      "trackId": "track-abyrhh-mqex7ks5",
-      "lane": 3,
-      "layer": "clip",
-      "arenas": [
-        "TECHNOLOGIE"
-      ],
-      "source": "WIP",
-      "status": "violet",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 3,
-      "_top": 250
-    },
-    {
-      "id": "ev-unrww8-mqf02fsr",
-      "title": "Rozwój AI",
-      "description": "",
-      "start": -85,
-      "end": 135,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp -85–135",
-      "trackId": "track-abyrhh-mqex7ks5",
-      "lane": 4,
-      "layer": "clip",
-      "arenas": [
-        "TECHNOLOGIE"
-      ],
-      "source": "WIP",
-      "status": "violet",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 4,
-      "_top": 312
-    },
-    {
-      "id": "ev-mb43uo-mqf05n95",
-      "title": "AI traci zmysły",
-      "description": "",
-      "start": 65,
-      "end": 125,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp 65–125",
-      "trackId": "track-mars",
-      "lane": 4,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "WIP",
-      "status": "violet",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 4,
-      "_top": 298
+      "_top": 112,
+      "parentId": null
     },
     {
       "id": "ev-50r171-mqf07jix",
-      "title": "Roboty -> Cyborgi",
-      "description": "",
-      "start": -20,
+      "title": "Cyborgi",
+      "description": "Życie wieczne dla wybranych",
+      "start": 75,
       "end": 400,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp -20–400",
+      "dateLabel": "pp 75–400",
       "trackId": "track-abyrhh-mqex7ks5",
-      "lane": 5,
+      "lane": 1,
       "layer": "clip",
       "arenas": [
         "TECHNOLOGIE"
       ],
       "source": "WIP",
-      "status": "violet",
+      "status": "blue",
       "tags": [],
       "phase": "WŁASNE",
       "line": null,
       "_clipHeight": 48,
-      "_slot": 5,
-      "_top": 374
-    },
-    {
-      "id": "ev-wwp05u-mqf092zb",
-      "title": "Wygaszanie terraformacji",
-      "description": "",
-      "start": 50,
-      "end": 100,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp 50–100",
-      "trackId": "track-mars",
-      "lane": 7,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "WIP",
-      "status": "green",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 7,
-      "_top": 484
-    },
-    {
-      "id": "ev-yrnhbf-mqf0afnz",
-      "title": "Zależność od pracy fizycznej",
-      "description": "",
-      "start": 120,
-      "end": 400,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp 120–400",
-      "trackId": "track-mars",
-      "lane": 3,
-      "layer": "clip",
-      "arenas": [
-        "MARS"
-      ],
-      "source": "WIP",
-      "status": "teal",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 3,
-      "_top": 236
+      "_slot": 1,
+      "_top": 112,
+      "parentId": null
     },
     {
       "id": "ev-rd2l13-mqf0dfjy",
@@ -1944,83 +1770,11 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "point": false,
       "openEnded": false,
       "dateLabel": "pp 10–50",
-      "trackId": "track-kosmos",
-      "lane": 2,
-      "layer": "clip",
-      "arenas": [
-        "KOSMOS"
-      ],
-      "source": "WIP",
-      "status": "violet",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 2,
-      "_top": 174
-    },
-    {
-      "id": "ev-l3xfq4-mqf0fotx",
-      "title": "Pakt Tytan-Mars",
-      "description": "",
-      "start": 120,
-      "end": 400,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp 120–400",
-      "trackId": "track-kosmos",
-      "lane": 2,
-      "layer": "clip",
-      "arenas": [
-        "KOSMOS"
-      ],
-      "source": "WIP",
-      "status": "violet",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 2,
-      "_top": 174
-    },
-    {
-      "id": "ev-xks539-mqf0gk91",
-      "title": "Pakt Pas - Mars",
-      "description": "",
-      "start": 165,
-      "end": 400,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp 165–400",
-      "trackId": "track-kosmos",
-      "lane": 1,
-      "layer": "clip",
-      "arenas": [
-        "KOSMOS"
-      ],
-      "source": "WIP",
-      "status": "violet",
-      "tags": [],
-      "phase": "WŁASNE",
-      "line": null,
-      "_clipHeight": 48,
-      "_slot": 1,
-      "_top": 112
-    },
-    {
-      "id": "ev-hnpje7-mqf2wqoq",
-      "title": "Rozwój robotyki",
-      "description": "",
-      "start": -90,
-      "end": -20,
-      "point": false,
-      "openEnded": false,
-      "dateLabel": "pp -90–-20",
-      "trackId": "track-abyrhh-mqex7ks5",
+      "trackId": "track-cku11c-mqte23d1",
       "lane": 5,
       "layer": "clip",
       "arenas": [
-        "TECHNOLOGIE"
+        "KOSMOS"
       ],
       "source": "WIP",
       "status": "violet",
@@ -2029,31 +1783,83 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "line": null,
       "_clipHeight": 48,
       "_slot": 5,
-      "_top": 374
+      "_top": 374,
+      "parentId": null
     },
     {
-      "id": "ev-pewzsf-mqf30zpl",
-      "title": "Wyprawy do miasta AI",
+      "id": "ev-l3xfq4-mqf0fotx",
+      "title": "Pakt Tytan-Mars",
       "description": "",
-      "start": 300,
+      "start": 130,
       "end": 400,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp 300–400",
-      "trackId": "track-mars",
+      "dateLabel": "pp 130–400",
+      "trackId": "track-kosmos",
+      "lane": 5,
+      "layer": "clip",
+      "arenas": [
+        "KOSMOS"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 5,
+      "_top": 360,
+      "parentId": null
+    },
+    {
+      "id": "ev-xks539-mqf0gk91",
+      "title": "Pakt Pas - Mars i Pas - ZIemia",
+      "description": "",
+      "start": 165,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 165–400",
+      "trackId": "track-kosmos",
       "lane": 6,
       "layer": "clip",
       "arenas": [
-        "MARS"
+        "KOSMOS"
       ],
       "source": "WIP",
-      "status": "red",
+      "status": "violet",
       "tags": [],
       "phase": "WŁASNE",
       "line": null,
       "_clipHeight": 48,
       "_slot": 6,
-      "_top": 422
+      "_top": 422,
+      "parentId": null
+    },
+    {
+      "id": "ev-hnpje7-mqf2wqoq",
+      "title": "Roboty człekokształtne",
+      "description": "",
+      "start": -80,
+      "end": 75,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -80–75",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 1,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 1,
+      "_top": 112,
+      "parentId": null
     },
     {
       "id": "ev-9axmq0-mqf33841",
@@ -2065,7 +1871,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "openEnded": false,
       "dateLabel": "pp 225–400",
       "trackId": "track-ziemia",
-      "lane": 2,
+      "lane": 8,
       "layer": "clip",
       "arenas": [
         "ZIEMIA"
@@ -2076,20 +1882,1467 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "phase": "WŁASNE",
       "line": null,
       "_clipHeight": 48,
+      "_slot": 8,
+      "_top": 546,
+      "parentId": null
+    },
+    {
+      "id": "ev-ymhu9n-mqf35ahe",
+      "title": "Fuzja jądrowa",
+      "description": "Od pierwszego stabilnego reaktora.",
+      "start": -40,
+      "end": 5,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -40–5",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 0,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 0,
+      "_top": 50,
+      "parentId": null
+    },
+    {
+      "id": "ev-jt1lqm-mqqao9oq",
+      "title": "Wyjałowienie Ziemi",
+      "description": "",
+      "start": -105,
+      "end": 0,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -105–0",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 0,
+      "layer": "clip",
+      "arenas": [
+        "ŚRODOWISKO"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 0,
+      "_top": 50,
+      "parentId": null
+    },
+    {
+      "id": "ev-sdzb9y-mqqarb9e",
+      "title": "Punkt bez powrotu",
+      "description": "Kryzys staje się narzędziem selekcji",
+      "start": -30,
+      "end": -30,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp -30",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 4,
+      "layer": "clip",
+      "arenas": [
+        "ŚRODOWISKO"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "parentId": null
+    },
+    {
+      "id": "ev-fj27kq-mqqat8d5",
+      "title": "Walka o Klimat",
+      "description": "Niektórzy próbują ratować klimat, inni nadal czerpią z niego zyski",
+      "start": -70,
+      "end": -70,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp -70",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 4,
+      "layer": "clip",
+      "arenas": [
+        "ŚRODOWISKO"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "parentId": null
+    },
+    {
+      "id": "ev-uv8hss-mqqcdg31",
+      "title": "Zaczyna się wygaszanie projektu",
+      "description": "Oficjalny powód - brak funduszy.",
+      "start": 50,
+      "end": 50,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 50",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 4,
+      "parentId": "proc-b11",
+      "layer": "clip",
+      "arenas": [
+        "MARS"
+      ],
+      "source": "D,K,P",
+      "status": "green",
+      "tags": [],
+      "phase": "",
+      "line": null
+    },
+    {
+      "id": "ev-89n10m-mqqch4qj",
+      "title": "Wraca pierwsza zieleń",
+      "description": "Dostępna tylko dla elity",
+      "start": 60,
+      "end": 60,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 60",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 0,
+      "parentId": "proc-b1",
+      "layer": "clip",
+      "arenas": [
+        "ZIEMIA"
+      ],
+      "source": "D,K,P,F",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-zu1dsi-mqqtu2st",
+      "title": "Strajki Górnicze",
+      "description": "Sprzeciw wobec klasizmu ? - dookreślić charakter",
+      "start": 64,
+      "end": 114,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 64–114",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [
+        "?"
+      ],
+      "phase": "",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 1,
+      "_top": 126
+    },
+    {
+      "id": "ev-fgq6pj-mqqu15yg",
+      "title": "Strajk Oddechu",
+      "description": "Robotnicy zajmują węzeł wentylacyjny. 1100 zabitych przez manipulację ze Dyrektoriatu. Początek Myta i Czarnego Frachtu.",
+      "start": 109,
+      "end": 109,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 109",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "",
+      "line": null
+    },
+    {
+      "id": "ev-guxz1h-mqqu521f",
+      "title": "Kulminacja kryzysu",
+      "description": "",
+      "start": 134,
+      "end": 319,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 134–319",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 1,
+      "_top": 126
+    },
+    {
+      "id": "ev-epn1bs-mqqu7hzj",
+      "title": "Wymiana pocisków nuklearnych",
+      "description": "? - Kto i dlaczego?",
+      "start": 209,
+      "end": 209,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 209",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-pu60rp-mqqu8wp8",
+      "title": "Katastrofa ekologiczna",
+      "description": "? - na czym polega?",
+      "start": 219,
+      "end": 219,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 219",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-4559cy-mqqubjzl",
+      "title": "CSF brutalnie pacyfikuje powstanie",
+      "description": "",
+      "start": 100,
+      "end": 100,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 100",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 1,
+      "parentId": "ev-zu1dsi-mqqtu2st",
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-ssxntr-mqqug497",
+      "title": "AI traci zmysły",
+      "description": "AI przejmuje kontrolę nad centralnym hubem produkcyjnym, dusząc jego populację i niszcząc logistykę Marsa",
+      "start": 229,
+      "end": 229,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 229",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 1,
+      "parentId": "ev-guxz1h-mqqu521f",
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-fspeb6-mqqumdog",
+      "title": "Infiltracja Eidolonu",
+      "description": "Małym grupom udaje się przeniknąć do Eidolonu, by zdobyć tecnologię i dane.",
+      "start": 299,
+      "end": 399,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 299–399",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 2,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "",
+      "line": null,
+      "_clipHeight": 48,
       "_slot": 2,
       "_top": 188
     },
     {
-      "id": "ev-ymhu9n-mqf35ahe",
-      "title": "Wydajne reaktory",
+      "id": "ev-yj36df-mqquoizx",
+      "title": "Tajemnica ujawniona",
+      "description": "Sekret Eidolonu znają już wszystkie frakcje. Rośnie konkurencja.",
+      "start": 319,
+      "end": 319,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 319",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 2,
+      "parentId": "ev-fspeb6-mqqumdog",
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-boyuji-mqquskj3",
+      "title": "Fabrykator PERPETUA",
+      "description": "Od wprowadzenia go na Marsie, Fabrykator drąży tunele, tworzy miasta, przekształca minerały i przenosi wielkie konstrukcje z miejsca na miejsce. Ostatecznie utyka w Eidolonie.",
+      "start": 4,
+      "end": 401,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 4–401",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 2,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 2,
+      "_top": 174
+    },
+    {
+      "id": "ev-3d5r27-mqqvd13t",
+      "title": "Odkrycie minerału Tablot",
       "description": "",
-      "start": -40,
+      "start": -30,
+      "end": -30,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp -30",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 0,
+      "parentId": "ev-ymhu9n-mqf35ahe",
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-47bc81-mqsfz3bv",
+      "title": "Elektrownie atomowe",
+      "description": "",
+      "start": -146,
+      "end": -40,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -146–-40",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 0,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 0,
+      "_top": 50
+    },
+    {
+      "id": "ev-ff1ebj-mqsg1f7e",
+      "title": "Post-fuzja",
+      "description": "Oparta na Talbot? Można rozwinąć o czarną materię?",
+      "start": 5,
       "end": 400,
       "point": false,
       "openEnded": false,
-      "dateLabel": "pp -40–400",
+      "dateLabel": "pp 5–400",
       "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 0,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [
+        "?"
+      ],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 0,
+      "_top": 50
+    },
+    {
+      "id": "ev-3oncyk-mqsg67ht",
+      "title": "Winda kosmiczna",
+      "description": "",
+      "start": -25,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -25–400",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 3,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 3,
+      "_top": 236
+    },
+    {
+      "id": "ev-oup96j-mqsg7f7l",
+      "title": "Druk 3D",
+      "description": "",
+      "start": -116,
+      "end": -55,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -116–-55",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 2,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 2,
+      "_top": 174
+    },
+    {
+      "id": "ev-eahe94-mqsg8x74",
+      "title": "Fabrykatory",
+      "description": "",
+      "start": -55,
+      "end": 4,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -55–4",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 2,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 2,
+      "_top": 174
+    },
+    {
+      "id": "ev-6uglab-mqsghenx",
+      "title": "Kopuły i miasta - budowa",
+      "description": "",
+      "start": 0,
+      "end": 150,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 0–150",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 3,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 3,
+      "_top": 236
+    },
+    {
+      "id": "ev-gcnixu-mqsgizmd",
+      "title": "Założenie Eidolonu",
+      "description": "",
+      "start": 25,
+      "end": 25,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 25",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 3,
+      "parentId": "ev-6uglab-mqsghenx",
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-z0qw08-mqsglnpm",
+      "title": "Stagnacja technologiczna",
+      "description": "Utrata wiedzy o ziemskiej technologii",
+      "start": 80,
+      "end": 250,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 80–250",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 5,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 5,
+      "_top": 360
+    },
+    {
+      "id": "ev-0ebc0r-mqsgnqs0",
+      "title": "Nowe technologie marsjańskie",
+      "description": "? - jakie?",
+      "start": 250,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 250–400",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 5,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [
+        "?"
+      ],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 5,
+      "_top": 360
+    },
+    {
+      "id": "ev-csz3u5-mqsgpmg0",
+      "title": "Postludzie z ludzi-zwierząt",
+      "description": "",
+      "start": 170,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 170–400",
+      "trackId": "track-z3umx2-mqqaht2l",
+      "lane": 7,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 7,
+      "_top": 484
+    },
+    {
+      "id": "ev-x86j86-mqsgrqgn",
+      "title": "Mutanci",
+      "description": "",
+      "start": 135,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 135–400",
+      "trackId": "track-z3umx2-mqqaht2l",
       "lane": 6,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 6,
+      "_top": 422
+    },
+    {
+      "id": "ev-nevetf-mqsl6pf6",
+      "title": "Pełna kontrola Ziemi nad Marsem",
+      "description": "",
+      "start": -40,
+      "end": 120,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -40–120",
+      "trackId": "track-ziemia",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 1,
+      "_top": 112
+    },
+    {
+      "id": "ev-062b7y-mqsla1on",
+      "title": "Życie wieczne",
+      "description": "Cyborgi zapewniają życie wieczne ziemskim elitom",
+      "start": 120,
+      "end": 120,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 120",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 1,
+      "parentId": "ev-50r171-mqf07jix",
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-i022q4-mqsld192",
+      "title": "Dyrektoriat u władzy",
+      "description": "Wybrani przedstawiciele kadry pozostają w kontakcie z Ziemią",
+      "start": 120,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 120–400",
+      "trackId": "track-ziemia",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 1,
+      "_top": 112
+    },
+    {
+      "id": "ev-pozaoe-mqslefxh",
+      "title": "Iluzja normalnośc",
+      "description": "ZooG ogłasza samowystarczalność",
+      "start": 150,
+      "end": 150,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 150",
+      "trackId": "track-ziemia",
+      "lane": 1,
+      "parentId": "ev-i022q4-mqsld192",
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-4xf4g8-mqslf55w",
+      "title": "ZooG rośnie w siłę",
+      "description": "ZooG scala kartel tlenu/wody/energii",
+      "start": 60,
+      "end": 60,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 60",
+      "trackId": "track-ziemia",
+      "lane": 1,
+      "parentId": "ev-nevetf-mqsl6pf6",
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-gr3ccf-mqsli11j",
+      "title": "Jakość Powietrza jako Klasa",
+      "description": "Im wyższa klasa społeczna tym dostęp do lepszej jakości powietrza.",
+      "start": 110,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 110–400",
+      "trackId": "track-ziemia",
+      "lane": 4,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 4,
+      "_top": 298
+    },
+    {
+      "id": "ev-e15ki5-mqslkgn9",
+      "title": "Stopniowy podział na klasy",
+      "description": "",
+      "start": 5,
+      "end": 110,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 5–110",
+      "trackId": "track-ziemia",
+      "lane": 4,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 4,
+      "_top": 298
+    },
+    {
+      "id": "ev-z641ov-mqsllgyo",
+      "title": "Kadra na powierzchni",
+      "description": "Kopacze w szybach",
+      "start": 33,
+      "end": 33,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 33",
+      "trackId": "track-ziemia",
+      "lane": 4,
+      "parentId": "ev-e15ki5-mqslkgn9",
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-4dafbu-mqslmyfm",
+      "title": "Gra w otwarte karty",
+      "description": "Dyrektoriat trzyma dłoń na zaworze i nie zawaha się o tym przypomnieć.",
+      "start": 281,
+      "end": 281,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 281",
+      "trackId": "track-ziemia",
+      "lane": 1,
+      "parentId": "ev-i022q4-mqsld192",
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-zlk8hu-mqslrrk5",
+      "title": "Wieczny dług",
+      "description": "",
+      "start": 40,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 40–400",
+      "trackId": "track-ziemia",
+      "lane": 5,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 5,
+      "_top": 360
+    },
+    {
+      "id": "ev-tdx2cb-mqsls6u3",
+      "title": "Ostatni oficjalny komunikat z Ziemi",
+      "description": "",
+      "start": 120,
+      "end": 120,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 120",
+      "trackId": "track-ziemia",
+      "lane": 1,
+      "parentId": "ev-nevetf-mqsl6pf6",
+      "layer": "clip",
+      "arenas": [
+        "POLITYKA"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-u1p5si-mqslvnlp",
+      "title": "Gilotyna",
+      "description": "Tragedia rozbicia się Sektora V przetworzona w mit - kara za bunt.",
+      "start": 161,
+      "end": 161,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 161",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-q8t0g4-mqsmg6x8",
+      "title": "Władza absolutna oligarchów",
+      "description": "",
+      "start": -80,
+      "end": 120,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -80–120",
+      "trackId": "track-ziemia",
+      "lane": 0,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "WŁADZA I PRAWO"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 0,
+      "_top": 50
+    },
+    {
+      "id": "ev-901v0n-mqsmjgpq",
+      "title": "Elity skupione na Ziemi",
+      "description": "",
+      "start": 120,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 120–400",
+      "trackId": "track-ziemia",
+      "lane": 0,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "WŁADZA I PRAWO"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 0,
+      "_top": 50
+    },
+    {
+      "id": "ev-ij5xet-mqt5nnle",
+      "title": "Bezskuteczny opór wobec elit",
+      "description": "",
+      "start": -80,
+      "end": -19,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -80–-19",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 0,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "SPOŁECZEŃSTWO"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 62,
+      "_slot": 0,
+      "_top": 50
+    },
+    {
+      "id": "ev-ti3ue9-mqt5trgn",
+      "title": "Propaganda Exodusu",
+      "description": "Exodus przedstawiany jako ratunek dla ludzkości. Desperaci uciekają, przeciwnicy zostają na Ziemi, by umrzeć.",
+      "start": -17,
+      "end": 40,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -17–40",
+      "trackId": "track-ziemia",
+      "lane": 2,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "SPOŁECZEŃSTWO"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 2,
+      "_top": 174
+    },
+    {
+      "id": "ev-cm460x-mqt6czvx",
+      "title": "Rozkwit technologii",
+      "description": "",
+      "start": 0,
+      "end": 80,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 0–80",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 5,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 5,
+      "_top": 360
+    },
+    {
+      "id": "ev-pfk8pz-mqt6plkn",
+      "title": "Część osiedli porzucona",
+      "description": "",
+      "start": 217,
+      "end": 302,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 217–302",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 3,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 3,
+      "_top": 236
+    },
+    {
+      "id": "ev-km1e9q-mqt6xouz",
+      "title": "Ataki piratów",
+      "description": "Piraci pojawiają się w okolicy pasa asteroid, kradną zasoby i uciekają, utrudniając dostawy i handel.",
+      "start": 123,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 123–400",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 3,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 3,
+      "_top": 250
+    },
+    {
+      "id": "ev-rwlsca-mqt74h4g",
+      "title": "Flota Ziemi na orbicie Marsa",
+      "description": "",
+      "start": -15,
+      "end": 119,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -15–119",
+      "trackId": "track-ziemia",
+      "lane": 3,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "WŁADZA I PRAWO"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 3,
+      "_top": 236
+    },
+    {
+      "id": "ev-5klfy5-mqt7kut5",
+      "title": "Sztuczna zależność miast",
+      "description": "Miasta jako naczynia połączone - żadne nie może się odłączyć",
+      "start": 90,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 90–400",
+      "trackId": "track-kosmos",
+      "lane": 2,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "PRZEMYSŁ I HANDEL"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 2,
+      "_top": 174
+    },
+    {
+      "id": "ev-s6esfy-mqt7mhhk",
+      "title": "Priorytet: wydobycie na Marsie",
+      "description": "",
+      "start": -15,
+      "end": 71,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -15–71",
+      "trackId": "track-kosmos",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "PRZEMYSŁ I HANDEL"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 1,
+      "_top": 112
+    },
+    {
+      "id": "ev-1oi6xv-mqt7oq4v",
+      "title": "Priorytet: Wydobycie z Pasa",
+      "description": "",
+      "start": 72,
+      "end": 399,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 72–399",
+      "trackId": "track-kosmos",
+      "lane": 1,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "PRZEMYSŁ I HANDEL"
+      ],
+      "source": "WIP",
+      "status": "blue",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 1,
+      "_top": 112
+    },
+    {
+      "id": "ev-gppvpd-mqt7rkxi",
+      "title": "Pas uniezależniony od Ziemi",
+      "description": "",
+      "start": 165,
+      "end": 399,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 165–399",
+      "trackId": "track-ziemia",
+      "lane": 7,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "REŻIM"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 7,
+      "_top": 484
+    },
+    {
+      "id": "ev-iw1f2c-mqtddq7l",
+      "title": "Nowy punkt",
+      "description": "Nawiązanie współpracy z Czarnym Frachtem",
+      "start": 177,
+      "end": 177,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 177",
+      "trackId": "track-1bsw9p-mqqaf0hz",
+      "lane": 3,
+      "parentId": "ev-km1e9q-mqt6xouz",
+      "layer": "clip",
+      "arenas": [
+        "KONFLIKT"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-bqdqtd-mqtdgvoo",
+      "title": "Policja interplanetarna",
+      "description": "Interweniują tylko, gdy to absolutnie konieczne. Dysponują szybką flotą.",
+      "start": 134,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 134–400",
+      "trackId": "track-ziemia",
+      "lane": 6,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "REŻIM"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 6,
+      "_top": 422
+    },
+    {
+      "id": "ev-0lffct-mqtdkgza",
+      "title": "Wydobycie minerałów",
+      "description": "",
+      "start": 24,
+      "end": 90,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 24–90",
+      "trackId": "track-kosmos",
+      "lane": 2,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "PRZEMYSŁ I HANDEL"
+      ],
+      "source": "WIP",
+      "status": "red",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 2,
+      "_top": 174
+    },
+    {
+      "id": "ev-nmajux-mqtdlc6k",
+      "title": "Wydobycie minerałów z Pasa",
+      "description": "",
+      "start": 60,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 60–400",
+      "trackId": "track-kosmos",
+      "lane": 4,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "PRZEMYSŁ I HANDEL"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 4,
+      "_top": 298
+    },
+    {
+      "id": "ev-of8733-mqtdnnez",
+      "title": "Wydobycie azotu z Tytana",
+      "description": "",
+      "start": 41,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 41–400",
+      "trackId": "track-kosmos",
+      "lane": 3,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "PRZEMYSŁ I HANDEL"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 3,
+      "_top": 236
+    },
+    {
+      "id": "ev-vsoluz-mqtdpr6h",
+      "title": "Port Ares Bay",
+      "description": "Jedyna stała kosmiczna baza piracka\n? - gdzie? Pas Asteroid?",
+      "start": 157,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 157–400",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 9,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "REŻIM"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [
+        "?"
+      ],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 9,
+      "_top": 622
+    },
+    {
+      "id": "ev-qicpgu-mqtdrh9j",
+      "title": "Księżyc jako węzeł logistyczny",
+      "description": "Huty, rafinerie, stocznie, kosmoporty, główna baza floty, siedziba klas administracyjnych Exodusu",
+      "start": -35,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -35–400",
+      "trackId": "track-kosmos",
+      "lane": 0,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "PRZEMYSŁ I HANDEL"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 0,
+      "_top": 50
+    },
+    {
+      "id": "ev-kka739-mqtdth11",
+      "title": "Większość pracy zautomatyzowana",
+      "description": "",
+      "start": 110,
+      "end": 110,
+      "point": true,
+      "openEnded": false,
+      "dateLabel": "pp 110",
+      "trackId": "track-kosmos",
+      "lane": 0,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "PRZEMYSŁ I HANDEL"
+      ],
+      "source": "WIP",
+      "status": "green",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null
+    },
+    {
+      "id": "ev-njf2g9-mqtdv7n7",
+      "title": "Stacje orbitalne wokół Ziemi",
+      "description": "Technologia ziemska, siedziba kadr zarządzających.",
+      "start": -50,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -50–400",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 1,
+      "parentId": null,
       "layer": "clip",
       "arenas": [
         "TECHNOLOGIE"
@@ -2100,8 +3353,139 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       "phase": "WŁASNE",
       "line": null,
       "_clipHeight": 48,
-      "_slot": 6,
-      "_top": 436
+      "_slot": 1,
+      "_top": 112
+    },
+    {
+      "id": "ev-3mca95-mqtdxcv5",
+      "title": "Krio-Sejfy",
+      "description": "Umożliwiają długoterminową hibernację.",
+      "start": -15,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -15–400",
+      "trackId": "track-abyrhh-mqex7ks5",
+      "lane": 4,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "TECHNOLOGIE"
+      ],
+      "source": "WIP",
+      "status": "amber",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 4,
+      "_top": 298
+    },
+    {
+      "id": "ev-j5s7c6-mqte7n9q",
+      "title": "Baza na Księżycu pod kontrolą Ziemi",
+      "description": "",
+      "start": -70,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp -70–400",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 0,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "OSIEDLA"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 0,
+      "_top": 50
+    },
+    {
+      "id": "ev-jf97oq-mqteb116",
+      "title": "Kolonia Helios",
+      "description": "Kolonia mieszkalna, port handlowy\n? - gdzie?",
+      "start": 70,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 70–400",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 7,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "OSIEDLA"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [
+        "?"
+      ],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 7,
+      "_top": 498
+    },
+    {
+      "id": "ev-tgzruc-mqted167",
+      "title": "Kolonia Dionizos",
+      "description": "Skupia się na produkcji żywności.\n? - gdzie?",
+      "start": 83,
+      "end": 400,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 83–400",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 8,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "OSIEDLA"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [
+        "?"
+      ],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 48,
+      "_slot": 8,
+      "_top": 560
+    },
+    {
+      "id": "ev-40mt5m-mqteed2u",
+      "title": "Próba zasiedlenia Wenus",
+      "description": "Alternatywa dla Exodusu na Marsa - projekt porzucony\n? - czy ludzie także porzuceni?",
+      "start": 2,
+      "end": 59,
+      "point": false,
+      "openEnded": false,
+      "dateLabel": "pp 2–59",
+      "trackId": "track-cku11c-mqte23d1",
+      "lane": 4,
+      "parentId": null,
+      "layer": "clip",
+      "arenas": [
+        "OSIEDLA"
+      ],
+      "source": "WIP",
+      "status": "violet",
+      "tags": [
+        "?"
+      ],
+      "phase": "WŁASNE",
+      "line": null,
+      "_clipHeight": 62,
+      "_slot": 4,
+      "_top": 298
     }
   ],
   "createdAt": "2026-06-15T07:35:13.047Z",
@@ -2114,12 +3498,16 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   "use strict";
 
   const NOW = 400;
-  const STORE_KEY = "cybercity-three-lanes-timeline-daw-v4";
-  const CHECKPOINT_KEY = "cybercity-three-lanes-timeline-daw-checkpoint-v4";
-  const MODEL_VERSION = 7;
+  const TIMELINE_LIBRARY = window.CYBERCITY_TIMELINE_LIBRARY || { defaultFile: null, files: {} };
+  const DEFAULT_REPO_JSON = TIMELINE_LIBRARY.defaultFile || "timeline-daw-2026-06-25.json";
+  const STORE_KEY = "cybercity-three-lanes-timeline-daw-v5";
+  const CHECKPOINT_KEY = "cybercity-three-lanes-timeline-daw-checkpoint-v5";
+  const MODEL_VERSION = 8;
   const DEFAULT_GREGORIAN_ZERO_YEAR = 2050;
   const EVENT_LANE_TOP = 50;
   const EVENT_LANE_FALLBACK_STEP = 72;
+  const COLLAPSED_TRACK_HEIGHT = 42;
+  const EMPTY_LANE_DROP_PAD = 56;
   const ERA_CHIP_TOP = 8;
   const ERA_CHIP_PITCH = 30;
   const TRACK_COLORS = {
@@ -2140,10 +3528,10 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   const TAG_COLORS = {
     F: "#9a7fb0",
     K: "#6f9fb8",
-    P: "#c9b27a",
-    D: "#c46a4e",
+    P: "#e6aa4c",
+    D: "#df5947",
     AUTO: "#e6aa4c",
-    DEC: "#e6aa4c",
+    DEC: "#ff4fa3",
     WIP: "#a99b89"
   };
   const STATUS = {
@@ -2152,17 +3540,17 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     blue: { label: "błękit", border: "#63aac0", bg: "#102832" },
     violet: { label: "fiolet", border: "#9a7fb0", bg: "#251d31" },
     red: { label: "czerwień", border: "#df5947", bg: "#331614" },
-    coral: { label: "koral", border: "#d45f3e", bg: "#321a17" },
-    teal: { label: "turkus", border: "#5db7a1", bg: "#102d2a" },
-    lime: { label: "limonka", border: "#a8c66c", bg: "#273016" },
-    rose: { label: "róż", border: "#d979a5", bg: "#311b2a" },
-    slate: { label: "stal", border: "#8e9aa8", bg: "#1d242d" }
+    rose: { label: "magenta", border: "#ff4fa3", bg: "#351327" }
   };
   const STATUS_ALIASES = {
     ok: "green",
     da: "blue",
     one: "violet",
-    conflict: "red"
+    conflict: "red",
+    coral: "red",
+    teal: "blue",
+    lime: "green",
+    slate: "violet"
   };
   const ERA_TITLES = {
     A0: "Wyjałowienie Ziemi",
@@ -2332,10 +3720,13 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     sourceFilters: $("#sourceFilters"),
     statusFilters: $("#statusFilters"),
     toggleGregorian: $("#toggleGregorian"),
+    toggleScanner: $("#toggleScanner"),
     gregorianZeroYear: $("#gregorianZeroYear"),
     toggleToolbar: $("#toggleToolbar"),
     manualSave: $("#manualSave"),
-    manualLoad: $("#manualLoad")
+    manualLoad: $("#manualLoad"),
+    repoJsonSelect: $("#repoJsonSelect"),
+    loadRepoJson: $("#loadRepoJson")
   };
 
   let state = loadInitialState();
@@ -2347,7 +3738,10 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   let pxPerYear = Number(dom.zoom.value);
   let trackHeights = new Map();
   let activeTag = null;
+  let activeStatus = null;
   let showGregorian = false;
+  let scannerActive = false;
+  let scanYear = NOW;
   let toolbarExpanded = true;
   let pointParentById = new Map();
   let pointsByRangeId = new Map();
@@ -2360,22 +3754,50 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
 
   syncCalendarControls();
   bindChrome();
+  initRepoJsonPicker();
   syncToolbarState();
+  syncScannerState();
   recalcBounds();
   render();
   selectEvent(selectedId);
 
   function loadInitialState() {
+    const requested = requestedRepoJsonName();
+    let savedState = null;
     const saved = localStorage.getItem(STORE_KEY);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed?.tracks?.length && Array.isArray(parsed.events)) return upgradeState(parsed);
+        if (parsed?.tracks?.length && Array.isArray(parsed.events)) savedState = upgradeState(parsed);
       } catch (_err) {
         localStorage.removeItem(STORE_KEY);
       }
     }
-    return loadSeedState() || parseMarkdown(seedMarkdown(), "procesy_i_epoki.md");
+    if (savedState && (!requested || savedState.sourceName === requested)) return savedState;
+
+    const requestedState = loadRepoState(requested);
+    if (requestedState) return requestedState;
+    if (savedState) return savedState;
+
+    return loadRepoState(DEFAULT_REPO_JSON)
+      || loadSeedState()
+      || parseMarkdown(seedMarkdown(), "procesy_i_epoki.md");
+  }
+
+  function requestedRepoJsonName() {
+    try {
+      return new URLSearchParams(location.search).get("data");
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function loadRepoState(name) {
+    const raw = name && TIMELINE_LIBRARY.files?.[name];
+    if (!raw?.tracks?.length || !Array.isArray(raw.events)) return null;
+    const parsed = JSON.parse(JSON.stringify(raw));
+    parsed.sourceName = name;
+    return upgradeState(parsed);
   }
 
   function seedMarkdown() {
@@ -2611,9 +4033,15 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     if (previousVersion < 6) normalizeDefaultEraTitles(nextState);
     assignMissingLanes(nextState, { reflowEras: previousVersion < 6 });
     nextState.gregorianZeroYear = normalizeGregorianZeroYear(nextState.gregorianZeroYear);
+    nextState.tracks.forEach(normalizeTrack);
     nextState.events.forEach(normalizeEvent);
     nextState.version = MODEL_VERSION;
     return nextState;
+  }
+
+  function normalizeTrack(track) {
+    track.collapsed = Boolean(track.collapsed);
+    return track;
   }
 
   function normalizeGregorianZeroYear(value) {
@@ -2678,8 +4106,11 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     event.status = normalizeStatus(event.status);
     event.description = cleanDescriptionText(event.description || "");
     event.tags = uniqueTags(shouldClearAutoTags(event) ? [] : (event.tags || []));
+    event.arenas = Array.isArray(event.arenas) ? event.arenas.map(String) : [];
+    event.phase = String(event.phase || "");
     event.layer = event.layer === "era" ? "era" : "clip";
     event.lane = Math.max(0, Math.floor(Number(event.lane) || 0));
+    event.parentId = event.point && event.parentId ? String(event.parentId) : null;
     return event;
   }
 
@@ -2856,13 +4287,15 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   }
 
   function bindChrome() {
+    dom.toggleScanner.addEventListener("click", toggleScanner);
     dom.toggleGregorian.addEventListener("click", toggleGregorianCalendar);
     dom.gregorianZeroYear.addEventListener("change", updateGregorianZeroYear);
     dom.toggleToolbar.addEventListener("click", toggleToolbar);
     dom.manualSave.addEventListener("click", saveCheckpoint);
     dom.manualLoad.addEventListener("click", loadCheckpoint);
+    dom.loadRepoJson.addEventListener("click", openSelectedRepoJson);
     $("#toolSelect").addEventListener("click", () => setTool("select"));
-    $("#toolPoint").addEventListener("click", () => setTool("point"));
+    $("#toolPoint")?.addEventListener("click", () => setTool("point"));
     $("#toolRange").addEventListener("click", () => setTool("range"));
     $("#addEra").addEventListener("click", addEra);
     $("#addTrack").addEventListener("click", addTrack);
@@ -2872,24 +4305,69 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     $("#exportPng").addEventListener("click", exportTimelinePng);
     $("#exportMd").addEventListener("click", exportMarkdown);
     $("#exportJson").addEventListener("click", exportJson);
-    $("#resetSeed").addEventListener("click", resetSeed);
     dom.zoom.addEventListener("input", () => {
       pxPerYear = Number(dom.zoom.value);
       renderTimelineOnly();
     });
     dom.snap.addEventListener("change", renderMeters);
-    dom.mdFile.addEventListener("change", importMarkdownFile);
+    dom.mdFile.addEventListener("change", importDataFile);
     dom.rulerScroll.addEventListener("scroll", () => { dom.rowsScroll.scrollLeft = dom.rulerScroll.scrollLeft; });
     dom.rowsScroll.addEventListener("scroll", () => {
       dom.rulerScroll.scrollLeft = dom.rowsScroll.scrollLeft;
       dom.trackHeads.scrollTop = dom.rowsScroll.scrollTop;
     });
+    dom.arrange.addEventListener("pointerdown", onScannerPointerDown, true);
+    dom.ruler.addEventListener("pointerdown", onScannerPointerDown);
     document.addEventListener("keydown", handleTimelineKeydown);
     document.addEventListener("pointerdown", (ev) => {
       if (!ev.target.closest(".point-popover") && !ev.target.closest(".embedded-point") && !ev.target.closest(".orphan-point")) {
         closePointPopover();
       }
     });
+  }
+
+  function initRepoJsonPicker() {
+    const names = Object.keys(TIMELINE_LIBRARY.files || {}).sort((a, b) => b.localeCompare(a));
+    dom.repoJsonSelect.innerHTML = "";
+    names.forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name === DEFAULT_REPO_JSON ? `${name} (najnowszy)` : name;
+      dom.repoJsonSelect.appendChild(option);
+    });
+    dom.repoJsonSelect.value = names.includes(state.sourceName) ? state.sourceName : DEFAULT_REPO_JSON;
+    dom.loadRepoJson.disabled = names.length === 0;
+  }
+
+  function openSelectedRepoJson() {
+    const name = dom.repoJsonSelect.value;
+    const nextState = loadRepoState(name);
+    if (!nextState) {
+      toast(`Nie udało się otworzyć ${name}`);
+      return;
+    }
+    pushUndoSnapshot();
+    state = nextState;
+    selectedId = state.events[0]?.id || null;
+    selectedIds = new Set(selectedId ? [selectedId] : []);
+    activeTag = null;
+    activeStatus = null;
+    checkpointMeta = readCheckpointMeta();
+    syncCalendarControls();
+    replaceRepoJsonInUrl(name);
+    render();
+    selectEvent(selectedId);
+    toast(`Otwarto ${name}`);
+  }
+
+  function replaceRepoJsonInUrl(name) {
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set("data", name);
+      history.replaceState(null, "", url);
+    } catch (_err) {
+      // Plik nadal działa po dwukliku, nawet jeśli przeglądarka blokuje zmianę URL file://.
+    }
   }
 
   function toggleGregorianCalendar() {
@@ -2940,11 +4418,12 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       selectedId,
       selectedIds: Array.from(selectedIds),
       activeTag,
+      activeStatus,
       state: stateCopy
     };
     localStorage.setItem(STORE_KEY, JSON.stringify(stateCopy));
     localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(payload));
-    checkpointMeta = { savedAt: payload.savedAt };
+    checkpointMeta = { savedAt: payload.savedAt, sourceName: stateCopy.sourceName || null };
     renderMeters();
     toast("Zapisano");
   }
@@ -2966,7 +4445,12 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       const ids = Array.isArray(payload.selectedIds) ? payload.selectedIds.filter((id) => getEvent(id)) : [];
       selectedIds = new Set(ids.length ? ids : (selectedId ? [selectedId] : []));
       activeTag = payload.activeTag || null;
-      checkpointMeta = { savedAt: payload.savedAt || null };
+      activeStatus = payload.activeStatus || null;
+      checkpointMeta = {
+        savedAt: payload.savedAt || null,
+        sourceName: state.sourceName || null
+      };
+      syncRepoJsonSelection();
       syncCalendarControls();
       render();
       toast("Wczytano zapisany stan");
@@ -2980,10 +4464,34 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       const raw = localStorage.getItem(CHECKPOINT_KEY);
       if (!raw) return null;
       const payload = JSON.parse(raw);
-      return payload?.savedAt ? { savedAt: payload.savedAt } : null;
+      return payload?.savedAt
+        ? {
+            savedAt: payload.savedAt,
+            sourceName: payload.state?.sourceName || null
+          }
+        : null;
     } catch (_err) {
       return null;
     }
+  }
+
+  function toggleScanner() {
+    scannerActive = !scannerActive;
+    if (scannerActive) {
+      scanYear = snapYear(clamp(scanYear, minYear, maxYear));
+      if (tool !== "select") setTool("select");
+    }
+    syncScannerState();
+    renderTimelineOnly();
+    renderInspector();
+    if (scannerActive) toast("Skaner aktywny - kliknij oś czasu");
+  }
+
+  function syncScannerState() {
+    dom.toggleScanner.setAttribute("aria-pressed", String(scannerActive));
+    dom.toggleScanner.title = scannerActive
+      ? `Skan: ${formatScanYear(scanYear)}`
+      : "Skanuj pionową linią";
   }
 
   function historySnapshot() {
@@ -2992,6 +4500,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       selectedId,
       selectedIds: Array.from(selectedIds),
       activeTag,
+      activeStatus,
       showGregorian
     };
   }
@@ -3010,6 +4519,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     const ids = Array.isArray(snapshot.selectedIds) ? snapshot.selectedIds.filter((id) => getEvent(id)) : [];
     selectedIds = new Set(ids.length ? ids : (selectedId ? [selectedId] : []));
     activeTag = snapshot.activeTag || null;
+    activeStatus = snapshot.activeStatus || null;
     showGregorian = Boolean(snapshot.showGregorian);
     dom.toggleGregorian.setAttribute("aria-pressed", String(showGregorian));
     dom.toggleGregorian.textContent = showGregorian ? "p.p." : "greg.";
@@ -3115,7 +4625,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   function setTool(next) {
     tool = next;
     $("#toolSelect").setAttribute("aria-pressed", String(tool === "select"));
-    $("#toolPoint").setAttribute("aria-pressed", String(tool === "point"));
+    $("#toolPoint")?.setAttribute("aria-pressed", String(tool === "point"));
     $("#toolRange").setAttribute("aria-pressed", String(tool === "range"));
     renderTimelineOnly();
   }
@@ -3164,10 +4674,12 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       btn.type = "button";
       btn.className = "filter-chip color-chip";
       btn.style.setProperty("--chip-color", color.border);
-      btn.title = `Ustaw kolor: ${color.label}`;
-      btn.setAttribute("aria-pressed", String(selectedIds.size > 0 && selectedEvents().every((event) => normalizeStatus(event.status) === status)));
+      btn.title = `Filtruj kolor: ${color.label}`;
+      btn.setAttribute("aria-label", `Filtruj kolor: ${color.label}`);
+      btn.setAttribute("aria-pressed", String(activeStatus === status));
       btn.addEventListener("click", () => {
-        applyColorToSelection(status);
+        activeStatus = activeStatus === status ? null : status;
+        render();
       });
       dom.statusFilters.appendChild(btn);
     });
@@ -3187,6 +4699,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
 
   function renderTimelineOnly() {
     dom.root.style.setProperty("--px", pxPerYear);
+    syncScannerState();
     const width = `${Math.max(900, (maxYear - minYear) * pxPerYear)}px`;
     dom.ruler.style.width = width;
     dom.arrange.style.width = width;
@@ -3202,6 +4715,11 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     trackHeights = new Map();
     trackLaneLayouts = new Map();
     state.tracks.forEach((track) => {
+      if (track.collapsed) {
+        trackLaneLayouts.set(track.id, { tops: [8], heights: [COLLAPSED_TRACK_HEIGHT - 16] });
+        trackHeights.set(track.id, COLLAPSED_TRACK_HEIGHT);
+        return;
+      }
       const trackEvents = state.events
         .filter((event) => event.trackId === track.id)
         .filter((event) => event.layer !== "era")
@@ -3231,7 +4749,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
         event._top = laneTops[lane] || EVENT_LANE_TOP;
       });
       trackLaneLayouts.set(track.id, { tops: laneTops, heights: laneHeights });
-      trackHeights.set(track.id, Math.max(104, y + 18));
+      trackHeights.set(track.id, Math.max(104, y + EMPTY_LANE_DROP_PAD));
     });
   }
 
@@ -3239,17 +4757,33 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     pointParentById = new Map();
     pointsByRangeId = new Map();
     const ranges = state.events.filter((event) => !event.point && event.layer !== "era");
+    const rangesById = new Map(ranges.map((range) => [range.id, range]));
     const points = state.events.filter((event) => event.point);
 
     points.forEach((point) => {
-      const parent = ranges
-        .filter((range) => range.trackId === point.trackId && point.start >= range.start && point.start <= range.end)
-        .sort((a, b) => (a.end - a.start) - (b.end - b.start))[0];
+      const explicitParent = rangesById.get(point.parentId);
+      if (explicitParent) syncPointToParentRange(point, explicitParent);
+      else if (point.parentId) point.parentId = null;
+      const parent = explicitParent || automaticPointParent(point, ranges);
       if (!parent) return;
       pointParentById.set(point.id, parent.id);
       if (!pointsByRangeId.has(parent.id)) pointsByRangeId.set(parent.id, []);
       pointsByRangeId.get(parent.id).push(point);
     });
+  }
+
+  function automaticPointParent(point, ranges) {
+    return ranges
+      .filter((range) => range.trackId === point.trackId && point.start >= range.start && point.start <= range.end)
+      .sort((a, b) => eventLane(a) - eventLane(b) || (a.end - a.start) - (b.end - b.start))[0];
+  }
+
+  function syncPointToParentRange(point, parent) {
+    point.trackId = parent.trackId;
+    point.lane = eventLane(parent);
+    point.start = clamp(point.start, parent.start, parent.end);
+    point.end = point.start;
+    point.dateLabel = formatDateLabel(point);
   }
 
   function isEmbeddedPoint(event) {
@@ -3266,8 +4800,11 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
 
   function syncTrackHeadHeights() {
     $$(".track-head", dom.trackHeads).forEach((head) => {
+      const track = state.tracks.find((item) => item.id === head.dataset.trackId);
       head.style.height = `${trackHeight(head.dataset.trackId)}px`;
-      $(".track-sub", head).textContent = `${countEvents(head.dataset.trackId)} klipów`;
+      $(".track-sub", head).textContent = track?.collapsed
+        ? `${countEvents(head.dataset.trackId)} klipow - zwiniete`
+        : `${countEvents(head.dataset.trackId)} klipow`;
     });
   }
 
@@ -3290,22 +4827,31 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     dom.trackHeads.innerHTML = "";
     state.tracks.forEach((track) => {
       const head = document.createElement("div");
-      head.className = "track-head";
+      head.className = `track-head ${track.collapsed ? "is-collapsed" : ""}`;
       head.dataset.trackId = track.id;
       head.style.height = `${trackHeight(track.id)}px`;
       head.innerHTML = `
         <span class="track-color" style="background:${escapeAttr(track.color)}"></span>
         <span class="track-meta">
           <input class="track-name" value="${escapeAttr(track.name)}" aria-label="Nazwa sciezki">
-          <span class="track-sub">${countEvents(track.id)} klipow</span>
+          <span class="track-sub">${track.collapsed ? `${countEvents(track.id)} klipow - zwiniete` : `${countEvents(track.id)} klipow`}</span>
+          <span class="track-actions">
+            <button class="track-action" type="button" data-track-move="-1" title="Przesun sciezke wyzej">↑</button>
+            <button class="track-action" type="button" data-track-move="1" title="Przesun sciezke nizej">↓</button>
+            <button class="track-action" type="button" data-track-collapse title="${track.collapsed ? "Rozwin sciezke" : "Zwin sciezke"}">${track.collapsed ? "+" : "–"}</button>
+            <button class="track-del" type="button" title="Usun sciezke">×</button>
+          </span>
         </span>
-        <button class="track-del" type="button" title="Usun sciezke">×</button>
       `;
       $(".track-name", head).addEventListener("change", (ev) => {
         pushUndoSnapshot();
         track.name = ev.target.value.trim() || "ŚCIEŻKA";
         saveAndRender(false);
       });
+      $$("[data-track-move]", head).forEach((button) => {
+        button.addEventListener("click", () => moveTrack(track.id, Number(button.dataset.trackMove)));
+      });
+      $("[data-track-collapse]", head).addEventListener("click", () => toggleTrackCollapsed(track.id));
       $(".track-del", head).addEventListener("click", () => deleteTrack(track.id));
       dom.trackHeads.appendChild(head);
     });
@@ -3324,11 +4870,13 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
 
     state.tracks.forEach((track, idx) => {
       const lane = document.createElement("div");
-      lane.className = "lane" + (tool !== "select" ? " is-armed" : "");
+      lane.className = "lane" + (tool !== "select" ? " is-armed" : "") + (track.collapsed ? " is-collapsed" : "");
       lane.dataset.trackId = track.id;
       lane.style.height = `${trackHeight(track.id)}px`;
       lane.addEventListener("pointerdown", (ev) => onLanePointerDown(ev, track.id));
       dom.arrange.appendChild(lane);
+
+      if (track.collapsed) return;
 
       state.events
         .filter((event) => event.trackId === track.id)
@@ -3348,6 +4896,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     spacer.className = "lane lane-spacer";
     dom.arrange.appendChild(spacer);
     renderEraChips();
+    renderScanLine();
   }
 
   function renderEraBands() {
@@ -3398,6 +4947,15 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       });
   }
 
+  function renderScanLine() {
+    if (!scannerActive) return;
+    const line = document.createElement("div");
+    line.className = "scan-line";
+    line.style.left = `${toX(scanYear)}px`;
+    line.title = `Skan: ${formatScanYear(scanYear)}`;
+    dom.arrange.appendChild(line);
+  }
+
   function renderClip(event, track) {
     const clip = document.createElement("div");
     const color = clipColor(event);
@@ -3441,18 +4999,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     marker.style.left = `${rangeWidth < 40 ? rangeWidth / 2 : clamp(rawLeft, 18, rangeWidth - 18)}px`;
     marker.style.background = clipColor(point).border || track.color;
     marker.style.color = marker.style.background;
-    marker.addEventListener("pointerdown", (ev) => {
-      ev.stopPropagation();
-    });
-    marker.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      if (ev.ctrlKey || ev.metaKey) {
-        toggleSelection(point.id);
-        return;
-      }
-      selectEvent(point.id);
-      showPointPopover(point, ev.clientX, ev.clientY);
-    });
+    marker.addEventListener("pointerdown", (ev) => onPointPointerDown(ev, point.id));
     return marker;
   }
 
@@ -3466,18 +5013,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     marker.style.top = `${event._top || 25}px`;
     marker.style.background = clipColor(event).border || track.color;
     marker.style.color = marker.style.background;
-    marker.addEventListener("pointerdown", (ev) => {
-      ev.stopPropagation();
-    });
-    marker.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      if (ev.ctrlKey || ev.metaKey) {
-        toggleSelection(event.id);
-        return;
-      }
-      selectEvent(event.id);
-      showPointPopover(event, ev.clientX, ev.clientY);
-    });
+    marker.addEventListener("pointerdown", (ev) => onPointPointerDown(ev, event.id));
     return marker;
   }
 
@@ -3505,8 +5041,124 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     $(".point-popover")?.remove();
   }
 
+  function onPointPointerDown(ev, pointId) {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const point = getEvent(pointId);
+    if (!point?.point) return;
+    if (ev.ctrlKey || ev.metaKey) {
+      toggleSelection(pointId);
+      return;
+    }
+    selectedId = pointId;
+    selectedIds = new Set([pointId]);
+    renderInspector();
+    closePointPopover();
+    interaction = {
+      type: "move-point",
+      eventId: pointId,
+      startClientX: ev.clientX,
+      startClientY: ev.clientY,
+      pointerId: ev.pointerId
+    };
+    capturePointer(ev.currentTarget, ev.pointerId);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp, { once: true });
+    window.addEventListener("pointercancel", onPointerUp, { once: true });
+  }
+
+  function updatePointDrag(ev) {
+    const point = getEvent(interaction.eventId);
+    if (!point?.point) return;
+    const movedPx = Math.abs(ev.clientX - interaction.startClientX) + Math.abs(ev.clientY - interaction.startClientY);
+    if (!interaction.changed && movedPx < 4) return;
+    const placement = pointPlacementFromClient(ev.clientX, ev.clientY);
+    if (!placement) return;
+    if (point.start === placement.start
+      && point.trackId === placement.trackId
+      && eventLane(point) === placement.lane
+      && (point.parentId || null) === placement.parentId) {
+      return;
+    }
+    markInteractionChanged();
+    point.start = placement.start;
+    point.end = placement.start;
+    point.trackId = placement.trackId;
+    point.lane = placement.lane;
+    point.parentId = placement.parentId;
+    point.dateLabel = formatDateLabel(point);
+    renderTimelineOnly();
+    renderInspector();
+  }
+
+  function pointPlacementFromClient(clientX, clientY) {
+    const targetRange = rangeAtClientPosition(clientX, clientY);
+    const start = snapYear(clamp(fromClientX(clientX), minYear, maxYear));
+    if (targetRange) {
+      return {
+        parentId: targetRange.id,
+        trackId: targetRange.trackId,
+        lane: eventLane(targetRange),
+        start: clamp(start, targetRange.start, targetRange.end)
+      };
+    }
+    if (!state.tracks.length) return null;
+    const trackIndex = clamp(trackIndexFromY(clientY), 0, state.tracks.length - 1);
+    const trackId = state.tracks[trackIndex]?.id || state.tracks[0].id;
+    return {
+      parentId: null,
+      trackId,
+      lane: laneIndexFromY(trackId, clientY),
+      start
+    };
+  }
+
+  function rangeAtClientPosition(clientX, clientY) {
+    const point = arrangePoint(clientX, clientY);
+    return state.events
+      .filter((event) => event && !event.point && event.layer !== "era")
+      .filter((range) => {
+        const track = state.tracks[trackIndexById(range.trackId)];
+        if (!track || track.collapsed) return false;
+        const trackTop = trackTopByIndex(trackIndexById(range.trackId));
+        const left = toX(range.start);
+        const right = toX(range.end);
+        const top = trackTop + (range._top || laneTopForTrack(range.trackId, eventLane(range)));
+        const bottom = top + (range._clipHeight || 48);
+        return point.x >= left && point.x <= right && point.y >= top && point.y <= bottom;
+      })
+      .sort((a, b) => (a.end - a.start) - (b.end - b.start)
+        || eventLane(a) - eventLane(b)
+        || a.start - b.start)[0] || null;
+  }
+
+  function onScannerPointerDown(ev) {
+    if (!scannerActive || ev.button !== 0) return;
+    const isScanHandle = Boolean(ev.target.closest?.(".scan-line"));
+    if (!isScanHandle && ev.target.closest?.(".clip, .era-chip, .embedded-point, .orphan-point, .resize-handle")) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    closePointPopover();
+    setScanYearFromClientX(ev.clientX);
+    interaction = { type: "scan", pointerId: ev.pointerId };
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp, { once: true });
+    window.addEventListener("pointercancel", onPointerUp, { once: true });
+  }
+
+  function setScanYearFromClientX(clientX) {
+    const nextYear = snapYear(clamp(fromClientX(clientX), minYear, maxYear));
+    if (scanYear === nextYear) return;
+    scanYear = nextYear;
+    syncScannerState();
+    renderTimelineOnly();
+    renderInspector();
+  }
+
   function onLanePointerDown(ev, trackId) {
     if (ev.button !== 0 || ev.target.closest(".clip, .orphan-point, .embedded-point")) return;
+    if (state.tracks.find((track) => track.id === trackId)?.collapsed) return;
     if (tool === "select") {
       ev.preventDefault();
       closePointPopover();
@@ -3618,6 +5270,16 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   function onPointerMove(ev) {
     if (!interaction) return;
 
+    if (interaction.type === "scan") {
+      setScanYearFromClientX(ev.clientX);
+      return;
+    }
+
+    if (interaction.type === "move-point") {
+      updatePointDrag(ev);
+      return;
+    }
+
     if (interaction.type === "marquee") {
       updateSelectionBox(ev.clientX, ev.clientY);
       return;
@@ -3684,6 +5346,27 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
 
   function onPointerUp(ev) {
     if (!interaction) return;
+
+    if (interaction.type === "scan") {
+      setScanYearFromClientX(ev.clientX);
+      interaction = null;
+      return;
+    }
+
+    if (interaction.type === "move-point") {
+      const point = getEvent(interaction.eventId);
+      const changed = Boolean(interaction.changed);
+      interaction = null;
+      if (changed) {
+        saveAndRender(false);
+        if (point) scrollToEvent(point.id);
+        toast("Przeniesiono punkt");
+      } else if (point) {
+        selectEvent(point.id);
+        showPointPopover(point, ev.clientX, ev.clientY);
+      }
+      return;
+    }
 
     if (interaction.type === "marquee") {
       const ids = idsInMarquee(ev.clientX, ev.clientY);
@@ -3755,6 +5438,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       dateLabel: point ? `pp ${start}` : `pp ${start}–${end}`,
       trackId,
       lane,
+      parentId: null,
       layer: "clip",
       arenas: [trackNameById(trackId)],
       source: "WIP",
@@ -3765,7 +5449,71 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     };
   }
 
+  function createPointInRange(rangeId) {
+    const range = getEvent(rangeId);
+    if (!range || range.point || range.layer === "era") return;
+    const viewport = {
+      left: dom.rowsScroll.scrollLeft,
+      top: dom.rowsScroll.scrollTop
+    };
+    const start = clamp(snapYear(range.start + (range.end - range.start) / 2), range.start, range.end);
+    const point = createEvent(range.trackId, start, start, true, eventLane(range));
+    point.parentId = range.id;
+    point.status = normalizeStatus(range.status);
+    point.phase = range.phase || point.phase;
+    point.source = range.source || point.source;
+    point.tags = uniqueTags(range.tags || []);
+    point.arenas = range.arenas?.length ? range.arenas.slice() : [trackNameById(range.trackId)];
+    pushUndoSnapshot();
+    state.events.push(point);
+    selectedId = point.id;
+    selectedIds = new Set([point.id]);
+    saveAndRender();
+    dom.rowsScroll.scrollLeft = viewport.left;
+    dom.rowsScroll.scrollTop = viewport.top;
+    toast("Dodano punkt w zakresie");
+  }
+
+  function movePointToRange(point, rangeId) {
+    if (!point?.point) return;
+    const range = rangeId ? getEvent(rangeId) : null;
+    if (!range || range.point || range.layer === "era") {
+      point.parentId = null;
+      point.end = point.start;
+      point.dateLabel = formatDateLabel(point);
+      return;
+    }
+    point.parentId = range.id;
+    point.trackId = range.trackId;
+    point.lane = eventLane(range);
+    point.start = clamp(point.start, range.start, range.end);
+    point.end = point.start;
+    point.arenas = range.arenas?.length ? range.arenas.slice() : [trackNameById(range.trackId)];
+    point.phase = range.phase || point.phase;
+    point.dateLabel = formatDateLabel(point);
+  }
+
+  function rangeOptionsForPoint(point) {
+    const selectedParentId = point.parentId || pointParentById.get(point.id) || "";
+    return state.events
+      .filter((event) => event && !event.point && event.layer !== "era")
+      .sort((a, b) => trackIndexById(a.trackId) - trackIndexById(b.trackId)
+        || eventLane(a) - eventLane(b)
+        || a.start - b.start
+        || String(a.title || "").localeCompare(String(b.title || ""), "pl"))
+      .map((range) => {
+        const label = `${trackNameById(range.trackId)} / ${range.title || "Zakres"} / ${formatSpan(range)}`;
+        return `<option value="${range.id}" ${selectedParentId === range.id ? "selected" : ""}>${escapeHtml(label)}</option>`;
+      })
+      .join("");
+  }
+
   function renderInspector() {
+    if (scannerActive) {
+      renderScanInspector();
+      return;
+    }
+
     if (selectedIds.size > 1) {
       const items = selectedEvents();
       dom.insTitle.textContent = `Zaznaczono ${items.length} elementów`;
@@ -3810,7 +5558,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
 
     dom.insTitle.textContent = event.title || "Klip bez tytułu";
     const layerLabel = event.layer === "era" ? "era globalna" : trackNameById(event.trackId);
-    dom.insMeta.textContent = `${formatSpan(event)} · ${layerLabel} · ${event.phase || "bez fazy"}`;
+    dom.insMeta.textContent = `${formatSpan(event)} · ${layerLabel}`;
     const childPoints = event.point ? [] : (pointsByRangeId.get(event.id) || []);
     const parentRange = event.point ? getEvent(pointParentById.get(event.id)) : null;
     dom.inspectorBody.innerHTML = `
@@ -3856,12 +5604,14 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
             <input data-field="tags" value="${escapeAttr((event.tags || []).join(", "))}">
           </label>
         </div>
-        <label>Areny
-          <input data-field="arenas" value="${escapeAttr(event.arenas.join(", "))}">
-        </label>
-        <label>Faza
-          <input data-field="phase" value="${escapeAttr(event.phase || "")}">
-        </label>
+        ${event.point ? `
+          <label>Zakres
+            <select data-field="parentId">
+              <option value="">bez zakresu</option>
+              ${rangeOptionsForPoint(event)}
+            </select>
+          </label>
+        ` : ""}
         <label>Opis
           <textarea data-field="description">${escapeHtml(event.description || "")}</textarea>
         </label>
@@ -3873,14 +5623,14 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
                 .map((point) => `<button type="button" class="contained-point" data-point-id="${point.id}">
                   <span>${escapeHtml(formatSpan(point))}</span>
                   <span>${escapeHtml(point.title)}</span>
-                </button>`).join("") : `<span class="shortcut-note">Brak punktów w tym zakresie. Punkt pojawi się tu automatycznie, jeśli ma tę samą ścieżkę i mieści się między startem a końcem zakresu.</span>`}
+                </button>`).join("") : `<span class="shortcut-note">Brak punktow w tym zakresie.</span>`}
             </div>
           </label>
+          <button type="button" id="addPointToRange">+ punkt w tym zakresie</button>
         ` : ""}
         <span class="shortcut-note">Mysz: najedź na lewy albo prawy bok zakresu i przeciągnij, żeby skrócić lub rozciągnąć. Ctrl dodaje elementy do zaznaczenia grupowego.</span>
         <div class="actions">
           <button type="button" id="makePoint">ustaw jako punkt</button>
-          <button type="button" id="makeRange">zakres +10 pp</button>
           <button type="button" id="focusClip">pokaż klip</button>
         </div>
       </div>
@@ -3898,6 +5648,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
         scrollToEvent(point.id);
       });
     });
+    $("#addPointToRange")?.addEventListener("click", () => createPointInRange(event.id));
     $("#makePoint").addEventListener("click", () => {
       if (event.point) return;
       pushUndoSnapshot();
@@ -3905,14 +5656,81 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       event.end = event.start;
       saveAndRender();
     });
-    $("#makeRange").addEventListener("click", () => {
-      if (!event.point && event.end > event.start) return;
-      pushUndoSnapshot();
-      event.point = false;
-      event.end = Math.max(event.end, event.start + 10);
-      saveAndRender();
-    });
     $("#focusClip").addEventListener("click", () => scrollToEvent(event.id));
+  }
+
+  function renderScanInspector() {
+    const hits = scanEventsAtYear(scanYear);
+    dom.insTitle.textContent = `Skan ${formatScanYear(scanYear)}`;
+    dom.insMeta.textContent = `${hits.length} na linii`;
+    dom.inspectorBody.innerHTML = hits.length
+      ? `<div class="scan-list">
+          ${hits.map((event, index) => {
+            const layerLabel = event.layer === "era" ? "era globalna" : trackNameById(event.trackId);
+            return `<button type="button" class="scan-hit ${selectedIds.has(event.id) ? "selected" : ""}" data-scan-id="${escapeAttr(event.id)}">
+              <span class="scan-index">${index + 1}</span>
+              <span class="scan-main">
+                <strong>${escapeHtml(event.title || "Klip bez tytułu")}</strong>
+                <span>${escapeHtml(formatSpan(event))} · ${escapeHtml(layerLabel)}</span>
+              </span>
+            </button>`;
+          }).join("")}
+        </div>`
+      : `<div class="empty-state">Brak elementów na tej linii.</div>`;
+
+    $$(".scan-hit", dom.inspectorBody).forEach((button) => {
+      button.addEventListener("click", () => selectScannedEvent(button.dataset.scanId));
+    });
+  }
+
+  function scanEventsAtYear(year = scanYear) {
+    return state.events
+      .filter((event) => scanIntersectsEvent(year, event))
+      .sort(scanEventVisualOrder);
+  }
+
+  function scanIntersectsEvent(year, event) {
+    if (event.point) return event.start === year;
+    return event.start <= year && event.end >= year;
+  }
+
+  function scanEventVisualOrder(a, b) {
+    return scanEventTop(a) - scanEventTop(b)
+      || scanEventLayerRank(a) - scanEventLayerRank(b)
+      || a.start - b.start
+      || a.end - b.end
+      || String(a.title || "").localeCompare(String(b.title || ""), "pl");
+  }
+
+  function scanEventLayerRank(event) {
+    if (event.layer === "era") return 0;
+    return event.point ? 2 : 1;
+  }
+
+  function scanEventTop(event) {
+    if (event.layer === "era") return ERA_CHIP_TOP + eventLane(event) * ERA_CHIP_PITCH;
+    const trackIndex = state.tracks.findIndex((track) => track.id === event.trackId);
+    const trackTop = trackTopByIndex(trackIndex < 0 ? state.tracks.length : trackIndex);
+    if (event.point && pointParentById.has(event.id)) {
+      const parent = getEvent(pointParentById.get(event.id));
+      if (parent) return trackTop + (parent._top || laneTopForTrack(parent.trackId, eventLane(parent))) - 7;
+    }
+    return trackTop + (event._top || laneTopForTrack(event.trackId, eventLane(event)));
+  }
+
+  function selectScannedEvent(id) {
+    const event = getEvent(id);
+    if (!event) return;
+    selectedId = id;
+    selectedIds = new Set([id]);
+    renderTimelineOnly();
+    renderScanInspector();
+    scrollToEvent(id);
+  }
+
+  function formatScanYear(year) {
+    const pp = `${year} p.p.`;
+    return showGregorian ? `${pp} / ${gregorianYear(year)} n.e.` : pp;
   }
 
   function updateSelectedFromInspector(input) {
@@ -3927,12 +5745,28 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     if (field === "tags") value = uniqueTags(value.split(","));
     if (field === "status") value = normalizeStatus(value);
 
+    if (field === "parentId") {
+      const nextParentId = value || null;
+      if ((event.parentId || null) === nextParentId) return;
+      pushUndoSnapshot();
+      movePointToRange(event, nextParentId);
+      render();
+      scrollToEvent(event.id);
+      return;
+    }
+
     if (JSON.stringify(event[field]) === JSON.stringify(value)) return;
     const beforeEvents = snapshotEvents();
     pushUndoSnapshot();
     event[field] = value;
-    if (field === "point" && value) event.end = event.start;
-    if (field === "point" && !value && event.end <= event.start) event.end = event.start + Number(dom.snap.value);
+    if (field === "point" && value) {
+      event.parentId = null;
+      event.end = event.start;
+    }
+    if (field === "point" && !value) {
+      event.parentId = null;
+      if (event.end <= event.start) event.end = event.start + Number(dom.snap.value);
+    }
     if (field === "start" && event.point) event.end = event.start;
     if (field === "end" && event.end < event.start) event.end = event.start;
     event.dateLabel = event.point ? `pp ${event.start}` : `pp ${event.start}–${event.end}${event.openEnded ? " → trwa" : ""}`;
@@ -3952,7 +5786,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     } else {
       dom.insTitle.textContent = event.title || "Klip bez tytułu";
       const layerLabel = event.layer === "era" ? "era globalna" : trackNameById(event.trackId);
-      dom.insMeta.textContent = `${formatSpan(event)} · ${layerLabel} · ${event.phase || "bez fazy"}`;
+      dom.insMeta.textContent = `${formatSpan(event)} · ${layerLabel}`;
     }
   }
 
@@ -3985,6 +5819,10 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   }
 
   function swapSelectedLane(direction) {
+    moveSelectedLaneByKeyboard(direction);
+  }
+
+  function moveSelectedLaneByKeyboard(direction) {
     const event = getEvent(selectedId);
     if (!event || event.point) {
       toast("Zaznacz zakres, żeby zamienić linię");
@@ -3992,8 +5830,14 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     }
     const currentLane = eventLane(event);
     const targetLane = currentLane + direction;
+    const maxLane = maxLaneInScope(event);
     if (targetLane < 0) {
       toast("Nie ma wyższej linii do zamiany");
+      return;
+    }
+    const targetLine = laneEventsInScope(event, targetLane);
+    if (!targetLine.length && targetLane > maxLane + 1) {
+      toast("Nie ma niższej linii do zamiany");
       return;
     }
     const changed = swapLaneWithNeighbor(event, currentLane, targetLane);
@@ -4007,15 +5851,26 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   }
 
   function swapLaneWithNeighbor(referenceEvent, currentLane, targetLane) {
-    const scope = laneSwapScope(referenceEvent);
-    const currentLine = state.events.filter((event) => laneSwapScope(event) === scope && eventLane(event) === currentLane);
-    const targetLine = state.events.filter((event) => laneSwapScope(event) === scope && eventLane(event) === targetLane);
-    if (!currentLine.length || !targetLine.length) return false;
+    const currentLine = laneEventsInScope(referenceEvent, currentLane);
+    const targetLine = laneEventsInScope(referenceEvent, targetLane);
+    if (!currentLine.length) return false;
 
     pushUndoSnapshot();
     currentLine.forEach((event) => { event.lane = targetLane; });
     targetLine.forEach((event) => { event.lane = currentLane; });
     return true;
+  }
+
+  function laneEventsInScope(referenceEvent, lane) {
+    const scope = laneSwapScope(referenceEvent);
+    return state.events.filter((event) => laneSwapScope(event) === scope && eventLane(event) === lane);
+  }
+
+  function maxLaneInScope(referenceEvent) {
+    const scope = laneSwapScope(referenceEvent);
+    return state.events
+      .filter((event) => laneSwapScope(event) === scope)
+      .reduce((max, event) => Math.max(max, eventLane(event)), 0);
   }
 
   function laneSwapScope(event) {
@@ -4088,7 +5943,8 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
       trackId: event.trackId,
       lane: eventLane(event),
       point: Boolean(event.point),
-      layer: event.layer || "clip"
+      layer: event.layer || "clip",
+      parentId: event.parentId || null
     }]));
   }
 
@@ -4168,14 +6024,14 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
         .forEach((point) => {
           const beforePoint = beforeEvents.get(point.id);
           if (!beforeRange || !beforePoint) return;
-          const wasInside = beforePoint.trackId === beforeRange.trackId
-            && beforePoint.start >= beforeRange.start
-            && beforePoint.start <= beforeRange.end;
-          if (!wasInside) return;
+          if (!pointBelongedToRangeBefore(beforePoint, rangeId, beforeEvents)) return;
+          const currentParentId = point.parentId || null;
+          if (currentParentId && currentParentId !== rangeId) return;
           const isInsideNow = afterRange
             && point.trackId === afterRange.trackId
             && point.start >= afterRange.start
-            && point.start <= afterRange.end;
+            && point.start <= afterRange.end
+            && (!currentParentId || currentParentId === rangeId);
           if (!isInsideNow) removePointIds.add(point.id);
         });
     });
@@ -4183,6 +6039,18 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     if (removePointIds.size) {
       state.events = state.events.filter((event) => !removePointIds.has(event.id));
     }
+  }
+
+  function pointBelongedToRangeBefore(beforePoint, rangeId, beforeEvents) {
+    if (beforePoint.parentId) return beforePoint.parentId === rangeId;
+    return automaticPointParentBefore(beforePoint, beforeEvents)?.id === rangeId;
+  }
+
+  function automaticPointParentBefore(beforePoint, beforeEvents) {
+    return Array.from(beforeEvents.values())
+      .filter((range) => range && !range.point && range.layer !== "era")
+      .filter((range) => range.trackId === beforePoint.trackId && beforePoint.start >= range.start && beforePoint.start <= range.end)
+      .sort((a, b) => eventLane(a) - eventLane(b) || (a.end - a.start) - (b.end - b.start))[0] || null;
   }
 
   function syncSelectionAfterDeletions() {
@@ -4197,21 +6065,53 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     let i = 2;
     while (state.tracks.some((track) => track.name === name)) name = `${base} ${i++}`;
     pushUndoSnapshot();
-    state.tracks.push({ id: uid("track"), name, color: randomTrackColor() });
+    state.tracks.push({ id: uid("track"), name, color: randomTrackColor(), collapsed: false });
     saveAndRender();
     toast("Dodano ścieżkę");
+  }
+
+  function moveTrack(trackId, direction) {
+    const index = state.tracks.findIndex((track) => track.id === trackId);
+    const targetIndex = index + direction;
+    if (index < 0 || targetIndex < 0 || targetIndex >= state.tracks.length) {
+      toast(direction < 0 ? "To juz pierwsza sciezka" : "To juz ostatnia sciezka");
+      return;
+    }
+    pushUndoSnapshot();
+    const nextTracks = state.tracks.slice();
+    [nextTracks[index], nextTracks[targetIndex]] = [nextTracks[targetIndex], nextTracks[index]];
+    state.tracks = nextTracks;
+    saveAndRender(false);
+    toast("Zamieniono sciezki miejscami");
+  }
+
+  function toggleTrackCollapsed(trackId) {
+    const track = state.tracks.find((item) => item.id === trackId);
+    if (!track) return;
+    pushUndoSnapshot();
+    track.collapsed = !track.collapsed;
+    saveAndRender(false);
+    toast(track.collapsed ? "Zwinieto sciezke" : "Rozwinieto sciezke");
   }
 
   async function deleteTrack(trackId) {
     const track = state.tracks.find((item) => item.id === trackId);
     if (!track) return;
-    const used = state.events.some((event) => event.trackId === trackId);
+    const used = state.events.some((event) => event.trackId === trackId && event.layer !== "era");
     if (used) {
       toast("Najpierw przenieś albo usuń klipy z tej ścieżki");
       return;
     }
+    if (state.tracks.length === 1) {
+      toast("Musi zostać co najmniej jedna ścieżka");
+      return;
+    }
     if (!await confirmDelete(`ścieżkę ${track.name}`)) return;
     pushUndoSnapshot();
+    const fallbackTrackId = state.tracks.find((item) => item.id !== trackId)?.id;
+    state.events
+      .filter((event) => event.trackId === trackId && event.layer === "era")
+      .forEach((event) => { event.trackId = fallbackTrackId; });
     state.tracks = state.tracks.filter((track) => track.id !== trackId);
     saveAndRender();
   }
@@ -4248,28 +6148,30 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
     saveAndRender();
   }
 
-  function resetSeed() {
-    pushUndoSnapshot();
-    state = loadSeedState() || parseMarkdown(seedMarkdown(), "procesy_i_epoki.md");
-    selectedId = state.events[0]?.id || null;
-    selectedIds = new Set(selectedId ? [selectedId] : []);
-    syncCalendarControls();
-    saveAndRender();
-    toast("Wczytano dane startowe");
-  }
-
-  function importMarkdownFile() {
+  function importDataFile() {
     const file = dom.mdFile.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      pushUndoSnapshot();
-      state = parseMarkdown(String(reader.result || ""), file.name);
-      selectedId = state.events[0]?.id || null;
-      selectedIds = new Set(selectedId ? [selectedId] : []);
-      syncCalendarControls();
-      saveAndRender();
-      toast(`Zaimportowano ${file.name}`);
+      try {
+        const content = String(reader.result || "");
+        const imported = file.name.toLowerCase().endsWith(".json")
+          ? JSON.parse(content)
+          : parseMarkdown(content, file.name);
+        if (!imported?.tracks?.length || !Array.isArray(imported.events)) throw new Error("Bad import");
+        pushUndoSnapshot();
+        state = upgradeState(imported);
+        state.sourceName = file.name;
+        selectedId = state.events[0]?.id || null;
+        selectedIds = new Set(selectedId ? [selectedId] : []);
+        activeTag = null;
+        activeStatus = null;
+        syncCalendarControls();
+        saveAndRender();
+        toast(`Zaimportowano ${file.name}`);
+      } catch (_err) {
+        toast(`Nie udało się zaimportować ${file.name}`);
+      }
       dom.mdFile.value = "";
     };
     reader.readAsText(file, "utf-8");
@@ -4595,10 +6497,12 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   }
 
   function visibleEvents() {
-    return state.events;
+    return state.events.filter((event) => !isFiltered(event));
   }
 
   function isFiltered(event) {
+    if (activeStatus && normalizeStatus(event.status) !== activeStatus) return true;
+    if (activeTag && !eventTags(event).includes(activeTag)) return true;
     return false;
   }
 
@@ -4658,6 +6562,11 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
 
   function trackNameById(id) {
     return state.tracks.find((track) => track.id === id)?.name || "ŚCIEŻKA";
+  }
+
+  function trackIndexById(id) {
+    const index = state.tracks.findIndex((track) => track.id === id);
+    return index < 0 ? state.tracks.length : index;
   }
 
   function toX(year) {
@@ -4810,14 +6719,23 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
 
   function renderMeters() {
     const visible = visibleEvents().length;
-    const checkpointText = checkpointMeta?.savedAt
+    const checkpointText = checkpointMeta?.savedAt && checkpointMeta.sourceName === state.sourceName
       ? ` · zapis ${new Date(checkpointMeta.savedAt).toLocaleString("pl-PL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
       : " · brak zapisu ręcznego";
-    dom.sourceStatus.textContent = `seed: ${state.sourceName || "Markdown"}`;
+    dom.sourceStatus.textContent = `dane: ${state.sourceName || "Markdown"}`;
     dom.meterLeft.textContent = `${visible}/${state.events.length} klipów · ${state.tracks.length} ścieżki · snap ${dom.snap.value} p.p.${checkpointText}`;
     dom.meterRight.textContent = selectedIds.size > 1
       ? `zaznaczone: ${selectedIds.size}`
       : (selectedId ? `zaznaczony: ${getEvent(selectedId)?.title || "brak"}` : "brak zaznaczenia");
+  }
+
+  function syncRepoJsonSelection() {
+    if (!dom.repoJsonSelect) return;
+    const names = Array.from(dom.repoJsonSelect.options).map((option) => option.value);
+    if (names.includes(state.sourceName)) {
+      dom.repoJsonSelect.value = state.sourceName;
+      replaceRepoJsonInUrl(state.sourceName);
+    }
   }
 
   function markDropTarget(trackId) {
@@ -4846,7 +6764,7 @@ Jeśli wolisz inny krój — np. pogrupowanie tych samych belek **wg areny** (Zi
   }
 
   function randomTrackColor() {
-    const palette = ["#d45f3e", "#e6aa4c", "#70b783", "#63aac0", "#9a7fb0", "#c9b27a"];
+    const palette = ["#d45f3e", "#e6aa4c", "#70b783", "#63aac0", "#9a7fb0", "#ff4fa3"];
     return palette[state.tracks.length % palette.length];
   }
 
