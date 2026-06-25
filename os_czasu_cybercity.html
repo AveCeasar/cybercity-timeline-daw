@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oś czasu uniwersum — CyberCity Wars</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#0c0b0d; --panel:#16131a; --panel2:#1f1a22; --panel3:#272029;
+    --rule:#322a37; --dust:#b8a48f; --dust-dim:#7d7163; --bone:#e8e2d8;
+    --ok:#5fae7e; --ok-bg:#16271e; --warn:#d98a3d; --alert:#d2543f;
+    --conf-bg:#2a1b14; --add:#5ea0b0; --add-bg:#102229; --ghost:#7a7280; --ghost-bg:#1c191f;
+    --rust:#a8442f; --rust-soft:#7a3322;
+    --head:188px; --col:min(1fr,260px);
+    --mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;
+    --disp:"Space Grotesk",-apple-system,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--void);color:var(--bone);
+    font-family:var(--disp);-webkit-font-smoothing:antialiased;}
+  body{padding:0;line-height:1.45;}
+  .wrap{max-width:1500px;margin:0 auto;padding:26px 22px 80px;}
+
+  /* ---------- header ---------- */
+  header.top{border-bottom:1px solid var(--rule);padding-bottom:18px;margin-bottom:18px;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.32em;
+    text-transform:uppercase;color:var(--rust);font-weight:500;}
+  h1{font-size:clamp(26px,4vw,40px);font-weight:700;letter-spacing:-.01em;
+    margin:.18em 0 .12em;line-height:1.02;}
+  .sub{color:var(--dust);font-size:14.5px;max-width:760px;}
+  .sub b{color:var(--bone);font-weight:600;}
+
+  /* ---------- controls row ---------- */
+  .controls{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:flex-start;
+    margin:18px 0 8px;}
+  .ctl-block{display:flex;flex-direction:column;gap:7px;}
+  .ctl-label{font-family:var(--mono);font-size:10px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--dust-dim);}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;}
+  .chip{font-family:var(--mono);font-size:11px;letter-spacing:.04em;
+    border:1px solid var(--rule);background:var(--panel);color:var(--dust);
+    padding:5px 10px;border-radius:3px;cursor:pointer;user-select:none;
+    display:inline-flex;align-items:center;gap:7px;transition:all .14s;}
+  .chip:hover{border-color:var(--dust-dim);color:var(--bone);}
+  .chip .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;}
+  .chip[aria-pressed="false"]{opacity:.34;text-decoration:line-through;
+    text-decoration-color:var(--dust-dim);}
+  .chip:focus-visible{outline:2px solid var(--add);outline-offset:2px;}
+  .legend{display:flex;flex-wrap:wrap;gap:7px 16px;}
+  .key{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--dust);
+    font-family:var(--mono);}
+  .key .sw{width:13px;height:13px;border-radius:3px;flex:0 0 auto;border:1px solid #0006;}
+
+  /* ---------- conflict markers ---------- */
+  .conflicts{margin:20px 0 6px;border:1px solid var(--rust-soft);border-radius:6px;
+    background:linear-gradient(180deg,#1c1310,#15110f);overflow:hidden;}
+  .conf-head{display:flex;align-items:center;gap:10px;padding:10px 14px;
+    border-bottom:1px solid var(--rust-soft);}
+  .conf-head .flag{color:var(--warn);font-size:14px;}
+  .conf-head h2{font-size:13px;font-family:var(--mono);letter-spacing:.18em;
+    text-transform:uppercase;margin:0;color:var(--warn);font-weight:700;}
+  .conf-head .note{color:var(--dust-dim);font-size:11.5px;font-family:var(--mono);
+    margin-left:auto;}
+  .conf-btns{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px;}
+  .conf-btn{font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;cursor:pointer;
+    color:var(--bone);background:var(--conf-bg);border:1px solid var(--rust-soft);
+    border-radius:4px;padding:7px 11px;display:flex;align-items:center;gap:8px;
+    transition:all .14s;}
+  .conf-btn:hover{border-color:var(--warn);background:#33201500;background:#3a2417;}
+  .conf-btn[aria-expanded="true"]{background:var(--warn);color:#1a0f08;border-color:var(--warn);}
+  .conf-btn .idx{opacity:.6;}
+  .conf-btn:focus-visible{outline:2px solid var(--warn);outline-offset:2px;}
+  .conf-panel{display:none;padding:0 14px 16px;}
+  .conf-panel.show{display:block;}
+  .conf-panel h3{font-size:15px;margin:6px 0 4px;}
+  .conf-panel .q{color:var(--dust);font-size:13px;margin-bottom:12px;}
+  .conf-panel .q b{color:var(--warn);font-weight:600;}
+  .sides{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));}
+  .side{border:1px solid var(--rule);border-left:3px solid var(--dust-dim);
+    border-radius:4px;padding:9px 11px;background:#0e0c11;}
+  .side .src{font-family:var(--mono);font-size:10px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--dust-dim);margin-bottom:3px;}
+  .side .txt{font-size:12.7px;color:var(--bone);}
+
+  /* ---------- timeline grid ---------- */
+  .scroller{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;
+    background:var(--panel);margin-top:22px;
+    scrollbar-color:var(--rust-soft) var(--panel);}
+  .grid{display:grid;min-width:1180px;
+    grid-template-columns:var(--head) repeat(5,minmax(212px,1fr));}
+  .cell{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);
+    padding:8px;min-height:54px;position:relative;}
+  .cell.phase4{background:linear-gradient(180deg,#1a1011 0%,#16131a 60%);}
+
+  /* sticky head column + ruler */
+  .hcell{position:sticky;left:0;z-index:6;background:var(--panel2);
+    border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);
+    padding:8px 10px;display:flex;flex-direction:column;justify-content:center;}
+  .ruler .hcell,.cal .hcell{z-index:8;}
+  .ruler .cell,.cal .cell,.ruler .hcell,.cal .hcell{position:sticky;top:0;}
+  .ruler .cell{top:0;}
+  .ruler{}
+  .ruler .cell{background:var(--panel2);border-bottom:1px solid var(--rust-soft);
+    display:flex;flex-direction:column;gap:2px;justify-content:center;min-height:58px;}
+  .ruler .num{font-family:var(--mono);font-size:11px;color:var(--rust);letter-spacing:.2em;}
+  .ruler .pt{font-size:12.5px;font-weight:600;letter-spacing:.01em;line-height:1.15;}
+  .ruler .cell.phase4{background:linear-gradient(180deg,#2a1414,#1d1418);
+    border-left:2px solid var(--rust);}
+  .now-badge{position:absolute;top:6px;right:7px;font-family:var(--mono);font-size:9px;
+    letter-spacing:.14em;background:var(--rust);color:#140a07;padding:2px 5px;
+    border-radius:2px;font-weight:700;}
+
+  .cal .cell,.cal .hcell{top:58px;background:#120f16;min-height:46px;
+    border-bottom:1px solid var(--rule);}
+  .cal .hcell{color:var(--dust-dim);font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.12em;text-transform:uppercase;justify-content:center;}
+  .cal-row{font-family:var(--mono);font-size:10.5px;display:flex;gap:6px;align-items:baseline;}
+  .cal-row .tag{color:var(--dust-dim);width:34px;flex:0 0 auto;}
+  .cal-row .yr{color:var(--dust);}
+  .cal .cell.phase4{background:#1a1013;border-left:2px solid var(--rust);}
+
+  /* group bands */
+  .band .hcell{background:var(--panel3);border-bottom:1px solid var(--rust-soft);
+    flex-direction:row;align-items:center;gap:9px;min-height:34px;z-index:6;}
+  .band .gbar{width:4px;align-self:stretch;border-radius:2px;}
+  .band .gname{font-family:var(--mono);font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;font-weight:700;}
+  .band .cell{background:var(--panel3);border-bottom:1px solid var(--rust-soft);
+    min-height:34px;}
+  .band .cell.phase4{background:#241317;}
+
+  /* lane header */
+  .lane .hcell .lname{font-size:13px;font-weight:600;line-height:1.1;}
+  .lane .hcell .lgeo{font-family:var(--mono);font-size:9px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--dust-dim);margin-top:3px;}
+  .lane .cell{display:flex;flex-direction:column;gap:6px;}
+
+  /* clips */
+  .clip{position:relative;text-align:left;border:none;cursor:pointer;width:100%;
+    border-radius:4px;padding:7px 9px 7px 11px;background:var(--panel3);
+    border-left:3px solid var(--ghost);color:var(--bone);font-family:var(--disp);
+    transition:transform .12s,box-shadow .12s,opacity .14s;display:block;}
+  .clip:hover,.clip:focus-visible{transform:translateY(-1px);
+    box-shadow:0 4px 14px #0008;outline:none;z-index:3;}
+  .clip:focus-visible{box-shadow:0 0 0 2px var(--add);}
+  .clip .ctitle{font-size:12px;font-weight:600;line-height:1.18;}
+  .clip .cmeta{display:flex;align-items:center;gap:6px;margin-top:4px;}
+  .clip .badge{font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;font-weight:700;
+    padding:1px 4px;border-radius:2px;background:#0007;color:var(--dust);}
+  .clip .cdate{font-family:var(--mono);font-size:9px;color:var(--dust-dim);letter-spacing:.04em;}
+
+  .clip.ok{background:var(--ok-bg);border-left-color:var(--ok);}
+  .clip.add{background:var(--add-bg);border-left-color:var(--add);}
+  .clip.ghost{background:var(--ghost-bg);border-left-color:var(--ghost);}
+  .clip.conflict{background:var(--conf-bg);border-left-color:var(--alert);
+    background-image:repeating-linear-gradient(135deg,#0000 0 9px,#d2543f18 9px 18px);}
+  .clip.conflict .ctitle::before{content:"⚠ ";color:var(--warn);}
+
+  .clip.dim{opacity:.16;filter:saturate(.3);pointer-events:none;}
+  .clip.flash{box-shadow:0 0 0 2px var(--warn),0 0 18px #d98a3d66;}
+  .clip.add .badge.add-pill{background:var(--add);color:#06141a;}
+
+  /* tooltip */
+  #tip{position:fixed;z-index:50;max-width:330px;background:#0a090c;
+    border:1px solid var(--rule);border-radius:7px;padding:11px 13px;
+    box-shadow:0 12px 40px #000b;pointer-events:none;opacity:0;transform:translateY(4px);
+    transition:opacity .12s,transform .12s;}
+  #tip.show{opacity:1;transform:translateY(0);}
+  #tip .tsrc{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;
+    text-transform:uppercase;margin-bottom:5px;display:flex;gap:8px;align-items:center;}
+  #tip .tsrc .sw{width:9px;height:9px;border-radius:50%;}
+  #tip .tdate{color:var(--rust);}
+  #tip .ttitle{font-size:14px;font-weight:600;margin-bottom:5px;line-height:1.2;}
+  #tip .ttext{font-size:12.5px;color:var(--dust);line-height:1.5;}
+  #tip .tstatus{margin-top:8px;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--dust-dim);}
+
+  footer.foot{margin-top:26px;color:var(--dust-dim);font-size:12px;
+    font-family:var(--mono);line-height:1.7;border-top:1px solid var(--rule);padding-top:16px;}
+  footer.foot b{color:var(--dust);font-weight:500;}
+  .hint{margin-top:6px;font-family:var(--mono);font-size:10.5px;color:var(--dust-dim);
+    letter-spacing:.04em;}
+
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+  @media (max-width:640px){:root{--head:128px;} .wrap{padding:18px 12px 60px;} h1{font-size:24px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Cybercity Wars · narzędzie robocze lore</div>
+    <h1>Oś czasu uniwersum</h1>
+    <p class="sub">Cztery dokumenty źródłowe niosą <b>cztery różne chronologie i cztery kalendarze</b>, które się nie schodzą. Zamiast je sklejać na siłę, ułożyłem wszystkie wersje równolegle na wspólnym kręgosłupie <b>faz narracyjnych</b> (pionowa oś = geografia, tak jak prosiłeś). Klipy zgodne we wszystkich źródłach są zielone; sprzeczności wiszą jako <b>znaczniki decyzji</b> — to one wymagają rozmowy z zespołem, nie mojego zgadywania.</p>
+
+    <div class="controls">
+      <div class="ctl-block">
+        <span class="ctl-label">Źródła — kliknij, by wyciszyć (jak mute w DAW)</span>
+        <div class="chips" id="srcChips"></div>
+      </div>
+      <div class="ctl-block">
+        <span class="ctl-label">Status kanonu</span>
+        <div class="legend">
+          <span class="key"><span class="sw" style="background:var(--ok)"></span>spójne we wszystkich źródłach</span>
+          <span class="key"><span class="sw" style="background:var(--add)"></span>wkład z Dead Air (do kanonu?)</span>
+          <span class="key"><span class="sw" style="background:var(--ghost)"></span>jedno źródło — do potwierdzenia</span>
+          <span class="key"><span class="sw" style="background:var(--alert)"></span>konflikt — decyzja zespołu</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="conflicts">
+    <div class="conf-head">
+      <span class="flag">⚑</span>
+      <h2>Punkty decyzyjne — do zablokowania zanim ruszy dalsze pisanie</h2>
+      <span class="note">kliknij, by zobaczyć wersje i podświetlić powiązane klipy</span>
+    </div>
+    <div class="conf-btns" id="confBtns"></div>
+    <div class="conf-panel" id="confPanel"></div>
+  </section>
+
+  <div class="scroller">
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <p class="hint">↔ przewiń w bok, by zobaczyć wszystkie fazy · najedź / kliknij dowolny klip, by zobaczyć źródło i treść · kolumna „STAN OBECNY” jest podświetlona na rdzawo jako głowica odtwarzania („teraz”).</p>
+
+  <footer class="foot">
+    <b>Decyzja konstrukcyjna (do zmiany):</b> oś pozioma to fazy, nie lata — bo cztery kalendarze (Fluff 2030–2300 · Kodeks 2035–2215 · Pitch „XXII w.” · Dead Air 0–400 p.p.) nie dają się zmapować bez wymyślania przelicznika. Gdy zespół zablokuje jeden kalendarz, przerobię to na prawdziwą oś lat.<br>
+    <b>Spoiwo, które trzyma świat razem mimo sprzeczności:</b> ZooG Ltd. · dziedziczny kredyt Exodusu · tlen/woda/ciśnienie jako waluta · architektura stalaktytowa · „Nowy Eden” jako nazwa propagandowa · porzucenie Marsa z powodów ekonomicznych (Pas planetoid taniej).<br>
+    <b>Styl nieujęty na osi (do uzgodnienia jako standard):</b> wielorejestrowość języka — ta sama rzecz inaczej w biuletynie korpo, inaczej na ulicy (np. ZWM = „Zgromadzenie Wolnego Marsa” / „Zdradzieccy Wiarołomni Malkontenci”).
+  </footer>
+</div>
+
+<div id="tip" role="status" aria-live="polite"></div>
+
+<script>
+/* ---------------- source registry ---------------- */
+const SRC = {
+  P:{name:"Pitch v2",     full:"Założenia lore / Pitch uniwersum v2", color:"#c9b27a"},
+  F:{name:"Fluff",        full:"Fluff marsjański (Mariusz + uwagi Piotra/Marcina)", color:"#9a7fb0"},
+  K:{name:"Kodeks",       full:"CyberCity — struktura lore (PDF frakcje i rasy)", color:"#6f9fb8"},
+  D:{name:"Dead Air",     full:"CyberCity War / Dead Air (Twój draft)", color:"#c46a4e"}
+};
+
+/* ---------------- phases (horizontal spine) ---------------- */
+const PHASES = [
+  {id:"p0",num:"FAZA 00",t:"Kryzys Ziemi · Projekt Exodus",
+    cal:{F:"≈ 2030",K:"≈ 2025–42",P:"XXII w.",D:"Wyjałowienie"}},
+  {id:"p1",num:"FAZA 01",t:"Lądowania · Kolonizacja",
+    cal:{F:"2050–2110",K:"2040–2058",P:"—",D:"0–40 p.p."}},
+  {id:"p2",num:"FAZA 02",t:"Kontrola · Dług · Pierwsze bunty",
+    cal:{F:"≈ 2150",K:"2060–2090",P:"—",D:"40–120 p.p."}},
+  {id:"p3",num:"FAZA 03",t:"Cisza · Ziemia porzuca Marsa",
+    cal:{F:"2200–2210",K:"2095–2200",P:"—",D:"120–230 p.p."}},
+  {id:"p4",num:"FAZA 04",t:"Stan obecny · Start gry",
+    cal:{F:"2230–2300?",K:"2215",P:"„teraz”",D:"≈230–400 p.p."}}
+];
+
+/* ---------------- geographic groups + lanes ---------------- */
+const GROUPS = [
+  {label:"ZIEMIA",            color:"#9a7fb0", lanes:["earth"]},
+  {label:"PRZESTRZEŃ · UKŁAD",color:"#6f9fb8", lanes:["moon","titan"]},
+  {label:"MARS",              color:"#c46a4e", lanes:["marsSys","marsStreet"]}
+];
+const LANES = {
+  earth:     {name:"Ziemia",        geo:"raj elit · centrum decyzyjne"},
+  moon:      {name:"Księżyc · orbita",geo:"filtr · flota · elektronika"},
+  titan:     {name:"Tytan · Pas",   geo:"azot · surowce · piraci"},
+  marsSys:   {name:"Miasto · korpo", geo:"infrastruktura · ZooG · rdzeń"},
+  marsStreet:{name:"Ulica · podziemie",geo:"dług · opór · posthumanie"}
+};
+
+/* ---------------- events ---------------- */
+/* status: ok | add | ghost | conflict   ·  conf: id of decision point */
+const EV = [
+ /* ===== ZIEMIA ===== */
+ {lane:"earth",ph:0,src:"K",st:"ok",date:"pocz. XXI w.",t:"Punkt bez powrotu",
+  d:"Kryzys klimatyczny, wojny o zasoby i niewydolność państw doprowadzają Ziemię do „punktu bez powrotu”. Świat się nie kończy — kończy się dla wszystkich."},
+ {lane:"earth",ph:0,src:"P",st:"ok",date:"—",t:"Selektywny ratunek",
+  d:"Elity i korporacje uznają, że Ziemi nie da się uratować dla wszystkich — da się ją ustabilizować dla wybranych. Tak rodzi się Projekt Exodus jako operacja „oczyszczania” populacji pod pozorem ratunku."},
+ {lane:"earth",ph:0,src:"D",st:"add",date:"Wyjałowienie",t:"Dwa cięcia skalpelem",
+  d:"Najpierw brud (huty, piece) wycelowany w Marsa; potem masy jako „honorowi pielgrzymi”. Ludzie podpisują kontrakt za siebie, dzieci i wnuki. Frachtowce odbijają z nadwyżką nazwisk — część „koryguje się” w drodze."},
+ {lane:"earth",ph:0,src:"K",st:"conflict",conf:"lie",date:"spór",t:"Natura kłamstwa Ziemi",
+  d:"Czy Ziemia naprawdę umierała (i potem ozdrowiała w raj), czy tylko udawała? Krytyka w Kodeksie wskazuje dziurę logiczną i proponuje wersję „selektywnie uratowana + kolonializm informacyjny”."},
+ {lane:"earth",ph:2,src:"K",st:"ok",date:"2080",t:"CSF tłumi powstanie",
+  d:"Ziemia rzutuje siłę: Central/Combat Special Forces interweniuje agentami-androidami, by stłumić pierwszy bunt robotników. Marsjańskie korpo wykorzystują to do umocnienia władzy."},
+ {lane:"earth",ph:3,src:"K",st:"ok",date:"2095",t:"Ziemia tnie finansowanie",
+  d:"Rządy ziemskie ogłaszają redukcję wsparcia dla Marsa. Oficjalnie: wyczerpanie zasobów. Naprawdę: ekonomiczna nieopłacalność utrzymywania kolonii pełnej ludzi i polityki."},
+ {lane:"earth",ph:3,src:"P",st:"conflict",conf:"cutoff",date:"spór",t:"Dlaczego prom przestał przylatywać?",
+  d:"Mechanizm odcięcia sporny: cicha blokada logistyczna / przejęcie węzła orbitalnego / fałszywy kryzys bezpieczeństwa (propozycje Kodeksu) — kontra zwykłe „Ziemia po prostu odpuściła” (Fluff, Dead Air)."},
+ {lane:"earth",ph:4,src:"F",st:"ghost",date:"—",t:"Rada Ziemi — nieśmiertelni",
+  d:"Najbogatsze rody jako androidy z przeniesioną świadomością i cyborgi z przeszczepionym mózgiem. Mogą żyć wiecznie. (Jedno źródło — do potwierdzenia.)"},
+ {lane:"earth",ph:4,src:"P",st:"ok",date:"„teraz”",t:"Raj nielicznych",
+  d:"Odtworzona, oczyszczona biosfera dla wąskiej elity. Flota androidów pilnuje, by nikt z „niepożądanej populacji” nie wrócił i nie zanieczyścił raju."},
+
+ /* ===== KSIĘŻYC / ORBITA ===== */
+ {lane:"moon",ph:0,src:"P",st:"ok",date:"—",t:"Najpierw Księżyc — nie kolonia, filtr",
+  d:"Pod kopułami zamieszkują ci, których stać, by nie oddychać ziemskim powietrzem — architekci całego exodusu. Stąd obserwują operację, którą sami zaprojektowali."},
+ {lane:"moon",ph:1,src:"P",st:"ok",date:"—",t:"Winda kosmiczna",
+  d:"Relatywnie tani transport mas na orbitę; baza księżycowa zapewnia infrastrukturę całej operacji przesiedlenia."},
+ {lane:"moon",ph:1,src:"F",st:"ok",date:"—",t:"Stocznie i baza floty",
+  d:"Księżyc jako węzeł przemysłowo-logistyczny: huty, rafinerie, kosmoporty, główna baza floty (CSF) i klas administracyjnych odpowiedzialnych za Exodus."},
+ {lane:"moon",ph:2,src:"K",st:"ok",date:"—",t:"Monopol na elektronikę",
+  d:"Orbitalne stacje i Księżyc produkują najbardziej zaawansowaną elektronikę i androidy — technologiczna przewaga Ziemi, której Mars nigdy nie dorówna."},
+ {lane:"moon",ph:4,src:"F",st:"ghost",date:"—",t:"Kolonie układu",
+  d:"Helios (handel, żywność, stocznie remontowe), Dionizos (żywność, kolonia mieszkalna) i wiele mniejszych siedlisk — głównie pod kontrolą korporacyjną. (Jedno źródło.)"},
+
+ /* ===== TYTAN / PAS ===== */
+ {lane:"titan",ph:1,src:"D",st:"add",date:"0–40 p.p.",t:"Zależność od azotu z Tytana",
+  d:"Tytan to podstawowe źródło azotu dla planet skalistych. Bez gazu rozcieńczającego tlen pod ciśnieniem robi się groźny — cała marsjańska gospodarka podtrzymania życia wisi na trasie Tytan–Mars."},
+ {lane:"titan",ph:2,src:"D",st:"add",date:"94 p.p.",t:"Głód Kołysek",
+  d:"Przepada frachtowiec z azotem z Tytana → pierwsze racjonowanie powietrza i pierwszy udokumentowany przypadek Mułowego Płuca. Niedobór staje się narzędziem władzy."},
+ {lane:"titan",ph:3,src:"P",st:"ok",date:"—",t:"Nowe napędy → Pas planetoid",
+  d:"Skok technologii napędów otwiera tani dostęp do surowców z asteroid: stabilniej, bez ludzi, bez buntów. To przesądza, że Mars przestaje być wart ryzyka."},
+ {lane:"titan",ph:4,src:"D",st:"ok",date:"≈400 p.p.",t:"Pas jako rynek zbytu",
+  d:"Pas planetoid — neutralny, oportunistyczny — to główny zewnętrzny odbiorca wyrobów Tkalni i koniec pozamarsjańskich szlaków Czarnego Frachtu (piraci, Ares-bay)."},
+
+ /* ===== MARS — SYSTEM / KORPO ===== */
+ {lane:"marsSys",ph:1,src:"K",st:"ok",date:"2040",t:"Landing Point → Landing City",
+  d:"Pierwsza kolonia na powierzchni. Niestabilne warunki (promieniowanie, burze) wpychają kolonizację pod ziemię, w systemy jaskiń i szybów."},
+ {lane:"marsSys",ph:1,src:"K",st:"ghost",date:"2057",t:"Minerał Tablot",
+  d:"Rzadki minerał o wyjątkowej energo-wydajności „zmienia wszystko” (reaktory, magazynowanie energii). Zespół flaguje: dopisać 1–2 właściwości, żeby nie był „magicznym minerałem”."},
+ {lane:"marsSys",ph:1,src:"D",st:"add",date:"4 p.p.",t:"PERPETUA / Krosno",
+  d:"Fabrykator wielkości dystryktu wdrążony w serce miasta — „tka” korytarze ze skały. Pitch sugeruje, że to ten typ technologii budował każde z miast. Twój kandydat na uniwersalną technologię city-building."},
+ {lane:"marsSys",ph:1,src:"P",st:"conflict",conf:"city",date:"spór",t:"Aurora Prime",
+  d:"Ostatnia, najambitniejsza kolonia: samowystarczalne miasto-AI dla elit, zdolne zarządzać logistyką całej planety. W innych dokumentach nieobecna — tu kandydat na centrum świata."},
+ {lane:"marsSys",ph:1,src:"D",st:"add",date:"33 p.p.",t:"Karta Kopuł",
+  d:"Administratorzy, inżynierowie i łącznicy przenoszą się do ciśnieniowych kopuł na powierzchni „dla sprawniejszej koordynacji”. Kopacze zostają w szybach — początek podziału klasowego."},
+ {lane:"marsSys",ph:2,src:"K",st:"ok",date:"2060",t:"Założenie CyberCity",
+  d:"ZooG Ltd. przejmuje Landing City i przekształca je w podziemne megamiasto-markę: przemysłowe i technologiczne centrum Marsa."},
+ {lane:"marsSys",ph:2,src:"K",st:"ok",date:"wielokr.",t:"ZooG przejmuje pełnię władzy",
+  d:"Kartel kontrolujący powietrze, wodę i energię staje się faktycznym rządem (Dyrektoriat w Dead Air). ZooG to najmocniejsze spoiwo łączące wszystkie cztery dokumenty."},
+ {lane:"marsSys",ph:2,src:"K",st:"ok",date:"2068–80",t:"Siły porządkowe · IP · CSF",
+  d:"Korporacje tworzą prywatne służby; Interplanetarna Policja i CSF (ziemskie) tłumią protesty. Władza zaczyna mieć kształt zaworu i karabinu."},
+ {lane:"marsSys",ph:2,src:"F",st:"conflict",conf:"catastrophe",date:"spór",t:"Centralna katastrofa",
+  d:"Jak kulminuje kryzys? Wojna nuklearna miast Ursa/Aeria o wodę i energię (Fluff) · katastrofa ekologiczno-biologiczna (Piotr) · oszalałe AI Aurory zabija wszystkich (Pitch) · powolne uduszenie + oszalały fabrykator (Dead Air)."},
+ {lane:"marsSys",ph:3,src:"D",st:"add",date:"137 p.p.",t:"Ostatnia Dyrektywa",
+  d:"Ostatnia weryfikowalna wiadomość z Ziemi. Wszystko, co potem podaje się jako „ziemskie”, pisze już Dyrektoriat w kopułach."},
+ {lane:"marsSys",ph:3,src:"K",st:"ok",date:"2100–70",t:"Iluzja normalności",
+  d:"Korporacje podtrzymują kłamstwo, bo ujawnienie, że Ziemia porzuciła Marsa, oznaczałoby upadek całego systemu. ZooG ogłasza „samowystarczalność”."},
+ {lane:"marsSys",ph:3,src:"D",st:"add",date:"162 p.p.",t:"Upadek Sektora V + Gilotyna",
+  d:"Zaniedbanie (skorodowana kotwica) przemienione w mit o karze za bunt. Każdy sektor wie, że jego kotwice też można zwolnić — propaganda kontroli zamiast wojska."},
+ {lane:"marsSys",ph:4,src:"P",st:"conflict",conf:"madloc",date:"spór",t:"Serce gry — co jest oszalałe?",
+  d:"Główna lokacja rajdów: Eidolon (oszalałe miasto-AI = cała Aurora, Pitch) · Tkalnia (oszalały fabrykator Krosno w Metroglobie, Dead Air) · „zona” centralnego miasta z maszyną terraformacyjną (Piotr). To rdzeń rozgrywki — wymaga jednej decyzji."},
+ {lane:"marsSys",ph:4,src:"F",st:"conflict",conf:"scale",date:"spór",t:"Skala — ile miast?",
+  d:"~40 megamiast (Kodeks + Marcin) · jedno centralne miasto-organizm (Dead Air, Pitch-Eidolon) · dwie metropolie Ursa/Aeria (timeline Fluffa). Plus 2–3 stacje orbitalne, waluta UC."},
+
+ /* ===== MARS — ULICA / PODZIEMIE ===== */
+ {lane:"marsStreet",ph:1,src:"D",st:"add",date:"19 p.p.",t:"Odciążenie → Pierwszy Sen",
+  d:"Starych, chorych i niemowlęta usypia się w krio-sejfach („Obywatele Odroczeni”) — niby akt łaski, do przebudzenia gdy zasobów wystarczy. 40 tys. śpiących w pierwszym sezonie."},
+ {lane:"marsStreet",ph:2,src:"D",st:"add",date:"71 p.p.",t:"Księga Zastawionych — dług dziedziczny",
+  d:"Dług Exodusu zostaje prawnie uznany za dziedziczny; śpiący stają się zabezpieczeniem kolejnych dostaw. Twój mechanizm długu — kandydat na wspólny kanon."},
+ {lane:"marsStreet",ph:2,src:"K",st:"ok",date:"narodziny",t:"Powietrze, woda, ciśnienie = waluta",
+  d:"Każda dusza dostaje przy narodzinach abonament tlenowy, profil ciśnieniowy i dług. Niepłacenie = gorsze filtry, niższe poziomy, krótsze życie. (Spójne: Kodeks + Fluff + Dead Air.)"},
+ {lane:"marsStreet",ph:2,src:"D",st:"add",date:"110–113 p.p.",t:"Strajk Oddechu → Myto i Czarny Fracht",
+  d:"Robotnicy zajmują węzeł wentylacyjny; 1100 zabitych „zdarzeniem oddechowym”, bez śladu. Z tego rodzą się gildia najemników Myto (dawni łamistrajcy) i przemytniczy Czarny Fracht."},
+ {lane:"marsStreet",ph:2,src:"K",st:"ok",date:"2065–90",t:"Strajki, getta, posthumanie",
+  d:"Pierwsze strajki górnicze (2065) i powstanie (2080) stłumione przez CSF. Getta mutantów rosną w podziemiach; bio-transy wykorzystywane w przemyśle rozrywkowym."},
+ {lane:"marsStreet",ph:3,src:"D",st:"add",date:"188 p.p.",t:"Karta Głębin — Barofile / Bezsłoneczni",
+  d:"Dyrektoriat hoduje linie ludzi do pracy w głębokich szybach (baryłkowate klatki, gruba skóra, wzrok do ciemności). Rodzą się na dole, karmieni kłamstwem o trującej powierzchni."},
+ {lane:"marsStreet",ph:3,src:"D",st:"add",date:"215 p.p.",t:"Kult Powrotu — Praszczury",
+  d:"Zastawieni stają się świętymi przodkami. Wiara, że ich przebudzenie naprawi Marsa, a „dobra śmierć” to powrót do obiegu, który cię karmił."},
+ {lane:"marsStreet",ph:4,src:"D",st:"add",date:"318→400 p.p.",t:"Zamrożeni świadkowie się budzą",
+  d:"Krosno wypycha nienaruszone sejfy z najstarszymi pielgrzymami. Pamiętają papiery „Nowego Edenu” — mogą udowodnić, że całość była oszustwem od początku. Polityczny McGuffin świata."},
+ {lane:"marsStreet",ph:4,src:"P",st:"ok",date:"„teraz”",t:"Wyprawy do oszalałego miasta",
+  d:"Rdzeń rozgrywki: małe ekipy infiltrują oszalałą lokację po technologie, dane i zasoby — i muszą zdążyć, zanim maszyna/AI nadpisze sektor. (Spójne: Pitch + Dead Air.)"},
+ {lane:"marsStreet",ph:4,src:"P",st:"ok",date:"„teraz”",t:"Frakcje walczą planetarnie",
+  d:"Wolny Mars / ZWM, korporacje, najemnicy, nomadzi, posthumanie i Czarny Fracht — lokalna gra, planetarne konsekwencje. Mars to nie ruina, to rynek."}
+];
+
+/* ---------------- decision points ---------------- */
+const CONF = [
+ {id:"cal",t:"Kalendarz",
+  q:"Jedna wspólna oś lat (które „zero”?) czy rachuba lokalna po przylocie (p.p.)? Bez decyzji każdy dokument liczy czas inaczej.",
+  sides:[
+   {s:"Fluff",x:"Lata gregoriańskie 2030–2300."},
+   {s:"Kodeks",x:"Lata 2035–2215 — ale tekst mówi też „2. poł. XXIII w.” (wewnętrzna sprzeczność)."},
+   {s:"Pitch",x:"Ogólnikowo „XXII wiek”."},
+   {s:"Dead Air",x:"Rachuba p.p. (po przylocie), 0–400, liczona od pierwszej zamkniętej kolonii."}
+  ]},
+ {id:"lie",t:"Natura kłamstwa Ziemi",
+  q:"Na czym dokładnie polega „wielkie oszustwo” — fundament całego świata?",
+  sides:[
+   {s:"Pitch / Dead Air",x:"Ziemia naprawdę wyjałowiała, potem ozdrowiała w raj elit. Kłamstwo brzmi: „możecie kiedyś wrócić”."},
+   {s:"Krytyka Kodeksu",x:"„Ziemia tylko udawała” to dziura logiczna (satelity, dane). Lepiej: selektywny ratunek + kontrola informacji = kolonializm informacyjny."}
+  ]},
+ {id:"exodus",t:"Skala Exodusu",
+  q:"Czy był masowy exodus, a jeśli tak — ilu ludzi i dlaczego populacja spadła?",
+  sides:[
+   {s:"Fluff (Marcin, uwaga c0)",x:"„Brak exodusu na szeroką skalę — wielkie oszustwo to podstawa.” (ale w notatkach: ⅚ populacji opuściło Ziemię)"},
+   {s:"Pitch",x:"Miliardy przeniesionych jako „ludzki nadmiar”."},
+   {s:"Kodeks",x:"6 mld jako obietnica propagandowa, 2–4 mld realnie. Uwaga zespołu: dopisać powód spadku (wirus / wojny / selekcja)."}
+  ]},
+ {id:"city",t:"Tożsamość miasta centralnego",
+  q:"Jak nazywa się i czym jest główne miasto? Kodeks proponuje schemat ujednolicenia nazw.",
+  sides:[
+   {s:"Kodeks",x:"Landing Point → Landing City → CyberCity (marka ZooG). „Nowy Eden” = nazwa propagandowa całego projektu."},
+   {s:"Dead Air",x:"Metroglob, drążony w szybach wulkanicznych, z fabrykatorem Krosno w sercu."},
+   {s:"Pitch",x:"Aurora Prime — miasto-AI dla elit."},
+   {s:"Fluff",x:"Dwa miasta: Ursa (biegun) i Aeria (równik)."}
+  ]},
+ {id:"scale",t:"Skala — ile miast",
+  q:"Mars jako jedno miasto-organizm, dwa rywalizujące, czy planeta ~40 megamiast?",
+  sides:[
+   {s:"Kodeks / Fluff (Marcin)",x:"~40 megamiast, populacje od kilkunastu tys. do >100 mln, 2–3 stacje orbitalne."},
+   {s:"Dead Air / Pitch (Eidolon)",x:"Jedno centralne miasto-organizm jako oś świata (+ ościenne siedliska)."},
+   {s:"Fluff (timeline)",x:"Dwie metropolie: Ursa i Aeria."}
+  ]},
+ {id:"catastrophe",t:"Centralna katastrofa",
+  q:"Co było kulminacją kryzysu, która ukształtowała dzisiejszy Mars?",
+  sides:[
+   {s:"Fluff",x:"Wojna domowa Ursa vs Aeria o wodę/energię → nuklearne zniszczenie Ursy."},
+   {s:"Piotr (Fluff)",x:"Katastrofa ekologiczna/biologiczna zamiast nuklearnej — uzasadnia mutantów."},
+   {s:"Pitch",x:"Podczas rewolucji AI Aurory zostaje okaleczone, oszalałe — zabija wszystkich."},
+   {s:"Dead Air",x:"Brak jednego wybuchu: powolne uduszenie + fabrykator Krosno wymyka się spod kontroli."}
+  ]},
+ {id:"madloc",t:"Oszalała lokacja (serce gry)",
+  q:"Główna lokacja rajdów — najważniejsza decyzja rozgrywkowa, spina kilka pozostałych.",
+  sides:[
+   {s:"Pitch",x:"Eidolon — oszalałe miasto-AI (cała Aurora). Kto je kontroluje, kontroluje Marsa."},
+   {s:"Dead Air",x:"Tkalnia — oszalały fabrykator Krosno wewnątrz Metroglobu, nadpisujący sektory."},
+   {s:"Piotr",x:"„Zona” centralnego miasta z maszyną terraformacyjną, zbuntowanymi robotami i dronami."}
+  ]},
+ {id:"cutoff",t:"Mechanizm odcięcia",
+  q:"Dlaczego konkretnie „prom przestał przylatywać”?",
+  sides:[
+   {s:"Kodeks (propozycje)",x:"Cicha blokada logistyczna / przejęcie węzła orbitalnego / fałszywy kryzys bezpieczeństwa."},
+   {s:"Fluff / Dead Air",x:"Ziemia po prostu odpuściła; ostatni statek mówi, że nic i nikogo nie zabierze z powrotem."}
+  ]}
+];
+
+/* ===================== RENDER ===================== */
+const $=(s,r=document)=>r.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+const muted={P:false,F:false,K:false,D:false};
+const STCOL={ok:getC("--ok"),add:getC("--add"),ghost:getC("--ghost"),conflict:getC("--alert")};
+function getC(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+
+/* --- source chips --- */
+(function(){
+  const wrap=$("#srcChips");
+  Object.entries(SRC).forEach(([k,v])=>{
+    const b=el("button","chip");b.setAttribute("aria-pressed","true");
+    b.innerHTML=`<span class="dot" style="background:${v.color}"></span>${v.name}`;
+    b.onclick=()=>{muted[k]=!muted[k];b.setAttribute("aria-pressed",String(!muted[k]));applyMute();};
+    wrap.appendChild(b);
+  });
+})();
+function applyMute(){
+  document.querySelectorAll(".clip").forEach(c=>{
+    c.classList.toggle("dim",muted[c.dataset.src]);
+  });
+}
+
+/* --- conflict buttons + panel --- */
+(function(){
+  const wrap=$("#confBtns"),panel=$("#confPanel");let open=null;
+  CONF.forEach((c,i)=>{
+    const b=el("button","conf-btn");b.setAttribute("aria-expanded","false");
+    b.innerHTML=`<span class="idx">${String(i+1).padStart(2,"0")}</span>${c.t}`;
+    b.onclick=()=>{
+      const isOpen=open===c.id;
+      document.querySelectorAll(".conf-btn").forEach(x=>x.setAttribute("aria-expanded","false"));
+      clearFlash();
+      if(isOpen){panel.classList.remove("show");open=null;return;}
+      b.setAttribute("aria-expanded","true");open=c.id;
+      panel.innerHTML=`<h3>${c.t}</h3><div class="q"><b>Pytanie otwarte:</b> ${c.q}</div>
+        <div class="sides">${c.sides.map(s=>`<div class="side"><div class="src">${s.s}</div><div class="txt">${s.x}</div></div>`).join("")}</div>`;
+      panel.classList.add("show");
+      document.querySelectorAll(`.clip[data-conf="${c.id}"]`).forEach(cl=>cl.classList.add("flash"));
+    };
+    wrap.appendChild(b);
+  });
+})();
+function clearFlash(){document.querySelectorAll(".clip.flash").forEach(c=>c.classList.remove("flash"));}
+
+/* --- grid --- */
+(function(){
+  const g=$("#grid");
+  const phCell=(extra,html)=>{const c=el("div","cell"+extra,html);return c;};
+
+  /* ruler */
+  const ruler=el("div","ruler");ruler.style.display="contents";
+  ruler.appendChild(el("div","hcell"));
+  PHASES.forEach((p,i)=>{
+    const c=el("div","cell"+(i===4?" phase4":""));
+    c.innerHTML=`<span class="num">${p.num}</span><span class="pt">${p.t}</span>`;
+    if(i===4)c.appendChild(el("span","now-badge","▮ TERAZ"));
+    ruler.appendChild(c);
+  });
+  g.appendChild(ruler);
+
+  /* calendar row */
+  const cal=el("div","cal");cal.style.display="contents";
+  cal.appendChild(el("div","hcell","kalendarze"));
+  PHASES.forEach((p,i)=>{
+    const c=el("div","cell"+(i===4?" phase4":""));
+    c.innerHTML=["F","K","P","D"].map(k=>
+      `<div class="cal-row"><span class="tag" style="color:${SRC[k].color}">${k}</span><span class="yr">${p.cal[k]}</span></div>`).join("");
+    cal.appendChild(c);
+  });
+  g.appendChild(cal);
+
+  /* groups + lanes */
+  GROUPS.forEach(grp=>{
+    const band=el("div","band");band.style.display="contents";
+    const bh=el("div","hcell");
+    bh.appendChild(el("span","gbar")).style.background=grp.color;
+    bh.appendChild(el("span","gname",grp.label));
+    band.appendChild(bh);
+    for(let i=0;i<5;i++)band.appendChild(el("div","cell"+(i===4?" phase4":"")));
+    g.appendChild(band);
+
+    grp.lanes.forEach(laneId=>{
+      const L=LANES[laneId];
+      const lane=el("div","lane");lane.style.display="contents";
+      const lh=el("div","hcell");
+      lh.innerHTML=`<span class="lname">${L.name}</span><span class="lgeo">${L.geo}</span>`;
+      lane.appendChild(lh);
+      for(let ph=0;ph<5;ph++){
+        const cell=el("div","cell"+(ph===4?" phase4":""));
+        EV.filter(e=>e.lane===laneId&&e.ph===ph).forEach(e=>cell.appendChild(makeClip(e)));
+        lane.appendChild(cell);
+      }
+      g.appendChild(lane);
+    });
+  });
+})();
+
+function makeClip(e){
+  const b=el("button","clip "+e.st);
+  b.dataset.src=e.src;if(e.conf)b.dataset.conf=e.conf;
+  b.innerHTML=`<div class="ctitle">${e.t}</div>
+    <div class="cmeta"><span class="badge${e.st==="add"?" add-pill":""}">${e.src}</span>
+    <span class="cdate">${e.date}</span></div>`;
+  b.addEventListener("mouseenter",ev=>showTip(e,ev));
+  b.addEventListener("mousemove",moveTip);
+  b.addEventListener("mouseleave",hideTip);
+  b.addEventListener("focus",ev=>showTip(e,{clientX:b.getBoundingClientRect().right,clientY:b.getBoundingClientRect().top}));
+  b.addEventListener("blur",hideTip);
+  b.addEventListener("click",()=>{ // pin tooltip behaviour on touch
+    const r=b.getBoundingClientRect();showTip(e,{clientX:r.left,clientY:r.bottom});
+  });
+  return b;
+}
+
+/* --- tooltip --- */
+const tip=$("#tip");
+const STLABEL={ok:"Spójne we wszystkich źródłach",add:"Wkład z Dead Air — propozycja do kanonu",
+  ghost:"Jedno źródło — do potwierdzenia",conflict:"KONFLIKT — wymaga decyzji zespołu"};
+function showTip(e,ev){
+  const s=SRC[e.src];
+  tip.innerHTML=`<div class="tsrc"><span class="sw" style="background:${s.color}"></span>
+    ${s.full} · <span class="tdate">${e.date}</span></div>
+    <div class="ttitle">${e.t}</div><div class="ttext">${e.d}</div>
+    <div class="tstatus">${STLABEL[e.st]}</div>`;
+  tip.classList.add("show");moveTip(ev);
+}
+function moveTip(ev){
+  const pad=14,w=tip.offsetWidth,h=tip.offsetHeight;
+  let x=ev.clientX+pad,y=ev.clientY+pad;
+  if(x+w>innerWidth-8)x=ev.clientX-w-pad;
+  if(y+h>innerHeight-8)y=innerHeight-h-8;
+  if(x<8)x=8;if(y<8)y=8;
+  tip.style.left=x+"px";tip.style.top=y+"px";
+}
+function hideTip(){tip.classList.remove("show");}
+document.addEventListener("scroll",hideTip,true);
+</script>
+</body>
+</html>
